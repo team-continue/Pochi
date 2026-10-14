@@ -30,6 +30,7 @@ import { Quaternion, Vector3 } from 'three';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
+import { CalibrationPanel, EMPTY_CALIBRATION, type CalibrationState } from '@/components/calibration-panel';
 
 type ConnectionState = 'connecting' | 'connected' | 'disconnected';
 
@@ -83,6 +84,8 @@ type RobotState = {
   requestedTorqueCount: number;
   allTorqueEnabled: boolean;
   safetyState: string;
+  calibration: CalibrationState;
+  controllerConnected: boolean;
   initializing: boolean;
   rearmRequired: boolean;
   emergencyStop: boolean;
@@ -170,6 +173,8 @@ const EMPTY_STATE: RobotState = {
   requestedTorqueCount: 0,
   allTorqueEnabled: false,
   safetyState: 'WAITING FOR MOTORS',
+  calibration: EMPTY_CALIBRATION,
+  controllerConnected: false,
   initializing: true,
   rearmRequired: true,
   emergencyStop: false,
@@ -744,6 +749,8 @@ function Metric({ label, value }: { label: string; value: string }) {
 export default function Home() {
   const { state, connection, controlError, send } = useRobotSocket();
   const [selectedId, setSelectedId] = useState(0);
+  const [calibrationOpen, setCalibrationOpen] = useState(false);
+  const calibration = state.calibration ?? EMPTY_CALIBRATION;
   const selected =
     state.motors.find((motor) => motor.id === selectedId) ?? state.motors[0];
   const [localTargetDeg, setLocalTargetDeg] = useState(0);
@@ -855,6 +862,7 @@ export default function Home() {
           <span className="top-metric">
             <Gauge /> {numberText(state.stats.rttMs, 2)} ms
           </span>
+          <Button variant="outline" onClick={() => setCalibrationOpen(true)}><RotateCcw />キャリブレーション</Button>
           <Button
             size="lg"
             variant={state.torqueRequested ? 'destructive' : 'default'}
@@ -874,6 +882,10 @@ export default function Home() {
           </Button>
         </div>
       </header>
+
+      {calibrationOpen && <CalibrationPanel calibration={calibration} motors={state.motors}
+        connected={hardwareLive} canStart={state.canEnableTorque && !state.torqueRequested && !state.controllerConnected}
+        send={send} controlError={controlError} onClose={() => setCalibrationOpen(false)} />}
 
       <section className="workspace">
         <div className="viewer-panel">
@@ -1006,7 +1018,7 @@ export default function Home() {
               <Button
                 type="submit"
                 variant="secondary"
-                disabled={connection !== 'connected' || !gainsDirty}
+                disabled={connection !== 'connected' || !gainsDirty || calibration.active}
               >
                 APPLY
               </Button>
@@ -1015,7 +1027,7 @@ export default function Home() {
               type="button"
               variant="outline"
               className="zero-targets-button"
-              disabled={connection !== 'connected'}
+              disabled={connection !== 'connected' || calibration.active}
               onClick={() => send({ type: 'zeroTargets' })}
             >
               <RotateCcw /> SET ALL TARGETS TO 0°
@@ -1032,6 +1044,7 @@ export default function Home() {
                 variant="ghost"
                 size="icon"
                 title="Set target to current angle"
+                disabled={calibration.active}
                 onClick={() => setTarget(selected.positionDeg ?? 0)}
               >
                 <RotateCcw />
@@ -1042,7 +1055,7 @@ export default function Home() {
               min={limits[0]}
               max={limits[1]}
               step={0.5}
-              disabled={!selected.torqueEnabled || !state.connected}
+              disabled={!selected.torqueEnabled || !state.connected || calibration.active}
               onValueChange={(value) =>
                 setTarget(typeof value === 'number' ? value : value[0])
               }
@@ -1107,7 +1120,7 @@ export default function Home() {
                     }
                     disabled={
                       connection !== 'connected' ||
-                      (!motor.canEnableTorque && !motor.torqueRequested)
+                      (!motor.canEnableTorque && !motor.torqueRequested) || calibration.active
                     }
                     onClick={() => toggleMotorTorque(motor)}
                     title={`Torque ${motor.torqueRequested ? 'OFF' : 'ON'} for ID ${motor.id}`}

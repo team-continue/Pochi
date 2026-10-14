@@ -8,6 +8,7 @@ import time
 from collections.abc import Iterable
 
 from .joint_layout import JOINT_BY_NAME
+from .calibration import load_calibration, validate_offsets, save_calibration, wrap
 from .models import ClientStats
 from .protocol import (
     COMMAND_ENABLE,
@@ -19,6 +20,8 @@ from .protocol import (
     decode_state,
     disabled_commands,
     encode_command,
+    encode_state,
+    STATE_TORQUE_ACTIVE,
 )
 
 
@@ -37,6 +40,7 @@ class PochiClient:
         *,
         command_hz: float = 200.0,
         state_timeout: float = 0.25,
+        calibration_path=None,
     ) -> None:
         if command_hz <= 0.0:
             raise ValueError("command_hz must be positive")
@@ -45,7 +49,18 @@ class PochiClient:
         self.command_hz = command_hz
         self.state_timeout = state_timeout
 
+        self.calibration_path = calibration_path
+        self._zero_offsets, self.calibration_saved_at = load_calibration(calibration_path)
         self._commands = disabled_commands()
+        self._control_deadline_ns = None
+        self._control_timeout_latched = False
+        self._command_revision = 0
+        self._control_traces = {}
+        self._completed_control_traces = []
+        self._sent_revisions = {}
+        self._wake_transmitter = threading.Event()
+        self._latest_state_raw = b""
+        self._latest_state_rx_ns = 0
         self._command_lock = threading.Lock()
         self._state_lock = threading.Lock()
         self._stats_lock = threading.Lock()
@@ -90,6 +105,7 @@ class PochiClient:
         if not self._running.is_set() and self._command_socket is None:
             return
         self._running.clear()
+        self._wake_transmitter.set()
         if self._tx_thread is not None:
             self._tx_thread.join(timeout=0.5)
         if self._rx_thread is not None:
@@ -115,9 +131,103 @@ class PochiClient:
     def __exit__(self, _exc_type: object, _exc: object, _traceback: object) -> None:
         self.close()
 
+    @property
+    def zero_offsets(self):
+        return self._zero_offsets
+
+    def _correct_state(self, state):
+        if state is None or not any(self._zero_offsets):
+            return state
+        offsets = self._zero_offsets
+        return dataclasses.replace(state, motors=[dataclasses.replace(motor,
+            position_rad=wrap(motor.position_rad-offsets[motor.motor_id]),
+            command_position_rad=wrap(motor.command_position_rad-offsets[motor.motor_id]))
+            for motor in state.motors])
+
     def latest_state(self) -> StatePacket | None:
         with self._state_lock:
-            return self._latest_state
+            return self._correct_state(self._latest_state)
+
+    def save_joint_zero(self, offsets, *, measured_samples):
+        offsets = validate_offsets(offsets)
+        with self._command_lock:
+            if any(command.flags & COMMAND_ENABLE for command in self._commands):
+                raise ValueError('turn torque off before saving calibration')
+            with self._state_lock:
+                state = self._latest_state
+                if (state is None or not self.connected or len(state.motors) != 12 or
+                    set(m.motor_id for m in state.motors) != set(range(12)) or
+                    state.header.flags & STATE_TORQUE_ACTIVE or
+                    any(m.flags & (1 << 3 | 1 << 7) or not m.flags & (1 << 1) or
+                        m.flags & (1 << 6) or m.error_code or m.last_rx_age_us > 250000
+                        for m in state.motors)):
+                    raise ValueError('wait for firmware to confirm torque OFF')
+            stamp = save_calibration(self.calibration_path, offsets, measured_samples=measured_samples)
+            self._zero_offsets = offsets
+            self.calibration_saved_at = stamp
+        return stamp
+
+    def _firmware_commands(self, commands):
+        offsets = self._zero_offsets
+        return [dataclasses.replace(command, position_rad=command.position_rad+offsets[command.motor_id])
+                if command.control_mode == CONTROL_MIT and command.flags & COMMAND_ENABLE else command
+                for command in commands]
+
+    def set_control_deadline(self, deadline_ns):
+        # Enforced by the UDP sender thread even if the web event loop stalls.
+        with self._command_lock:
+            self._control_deadline_ns = deadline_ns
+
+    @property
+    def control_timeout_latched(self):
+        with self._command_lock:
+            return self._control_timeout_latched
+
+    def reset_control_timeout(self):
+        # Only the server's explicit torque-ON path may reset this latch.
+        with self._command_lock:
+            self._control_timeout_latched = False
+
+    def latest_state_frame(self):
+        with self._state_lock:
+            raw = self._latest_state_raw
+            if raw and any(self._zero_offsets):
+                raw = encode_state(self._correct_state(self._latest_state))
+            return raw, self._latest_state_rx_ns
+
+    def control_trace(self, revision):
+        with self._command_lock:
+            return dict(self._control_traces.get(revision, {}))
+
+    def take_control_echoes(self):
+        with self._command_lock:
+            completed = self._completed_control_traces
+            self._completed_control_traces = []
+            return completed
+
+    def trace_current_commands(self, sequence, created_ns, received_ns):
+        with self._command_lock:
+            if any(c.flags & COMMAND_ENABLE for c in self._commands):
+                raise ValueError("latency probe requires every motor disabled")
+            return self._new_control_trace(sequence, created_ns, received_ns)
+
+    def _new_control_trace(self, sequence, created_ns, received_ns):
+        self._command_revision += 1
+        revision = self._command_revision
+        self._control_traces[revision] = dict(sequence=sequence, created_ns=created_ns,
+            received_ns=received_ns, udp_sent_ns=0, echo_ns=0)
+        while len(self._control_traces)>256:
+            self._control_traces.pop(next(iter(self._control_traces)))
+        self._wake_transmitter.set()
+        return revision
+
+    def set_control_mit(self, commands, sequence, created_ns, received_ns):
+        commands = list(commands)
+        encode_command(commands, 0)
+        commands.sort(key=lambda command: command.motor_id)
+        with self._command_lock:
+            self._commands = commands
+            return self._new_control_trace(sequence, created_ns, received_ns)
 
     def wait_for_state(self, timeout: float = 1.0) -> StatePacket | None:
         deadline = time.monotonic() + timeout
@@ -128,7 +238,7 @@ class PochiClient:
                 if remaining <= 0.0:
                     break
                 self._state_condition.wait(remaining)
-            return self._latest_state
+            return self._correct_state(self._latest_state)
 
     def stats(self) -> ClientStats:
         with self._stats_lock:
@@ -167,6 +277,7 @@ class PochiClient:
         )
         with self._command_lock:
             self._commands[motor_id] = command
+            self._command_revision += 1
 
     def set_all_mit(self, commands: Iterable[MotorCommand]) -> None:
         commands = list(commands)
@@ -174,20 +285,28 @@ class PochiClient:
         commands.sort(key=lambda command: command.motor_id)
         with self._command_lock:
             self._commands = commands
+            self._command_revision += 1
+            self._wake_transmitter.set()
 
     def disable(self, motor: int | str) -> None:
         motor_id = self._resolve_motor_id(motor)
         with self._command_lock:
             self._commands[motor_id] = MotorCommand(motor_id=motor_id)
+            self._command_revision += 1
+            self._wake_transmitter.set()
 
     def disable_all(self) -> None:
         with self._command_lock:
             self._commands = disabled_commands()
+            self._command_revision += 1
+            self._wake_transmitter.set()
 
     def emergency_stop(self) -> None:
         with self._command_lock:
             self._commands = disabled_commands()
             self._emergency_stop = True
+            self._command_revision += 1
+            self._wake_transmitter.set()
 
     def clear_emergency_stop(self) -> None:
         with self._command_lock:
@@ -207,21 +326,43 @@ class PochiClient:
         if self._command_socket is None:
             return
         with self._command_lock:
-            commands = list(self._commands)
+            if (self._control_deadline_ns is not None
+                    and time.monotonic_ns() > self._control_deadline_ns):
+                self._commands = disabled_commands()
+                self._command_revision += 1
+                self._control_deadline_ns = None
+                self._control_timeout_latched = True
+            if self._control_timeout_latched and any(c.flags & COMMAND_ENABLE for c in self._commands):
+                self._commands = disabled_commands()
+                self._command_revision += 1
+            commands = self._firmware_commands(self._commands)
             emergency_stop = self._emergency_stop
             sequence = self._sequence
+            revision = self._command_revision
             self._sequence = (self._sequence + 1) & 0xFFFFFFFF
         try:
             packet = encode_command(commands, sequence, emergency_stop=emergency_stop)
+            sent_ns = time.monotonic_ns()
+            with self._command_lock:
+                self._send_times[sequence] = sent_ns/1e9
+                self._sent_revisions[sequence] = revision
+                trace = self._control_traces.get(revision)
+                if trace and not trace["udp_sent_ns"]:
+                    trace["udp_sent_ns"] = sent_ns
+                while len(self._send_times)>1024:
+                    oldest = next(iter(self._send_times))
+                    self._send_times.pop(oldest, None)
+                    self._sent_revisions.pop(oldest, None)
             self._command_socket.sendto(packet, self.command_address)
-            sent_at = time.monotonic()
-            self._send_times[sequence] = sent_at
-            if len(self._send_times) > 1024:
-                oldest = next(iter(self._send_times))
-                self._send_times.pop(oldest, None)
             with self._stats_lock:
                 self._stats.sent_packets += 1
         except (OSError, ProtocolError) as exc:
+            with self._command_lock:
+                self._send_times.pop(sequence, None)
+                self._sent_revisions.pop(sequence, None)
+                trace = self._control_traces.get(revision)
+                if trace and trace["udp_sent_ns"] == locals().get("sent_ns"):
+                    trace["udp_sent_ns"] = 0
             with self._stats_lock:
                 self._stats.last_error = str(exc)
 
@@ -230,13 +371,18 @@ class PochiClient:
         next_send = time.monotonic()
         while self._running.is_set():
             now = time.monotonic()
+            if self._wake_transmitter.is_set():
+                self._wake_transmitter.clear()
+                self._send_once()
+                next_send = time.monotonic()+period
+                continue
             if now >= next_send:
                 self._send_once()
                 next_send += period
                 if next_send < now - period:
                     next_send = now + period
                 continue
-            time.sleep(min(next_send - now, 0.001))
+            self._wake_transmitter.wait(max(0., next_send-now))
 
     def _receive_loop(self) -> None:
         assert self._state_socket is not None
@@ -257,12 +403,15 @@ class PochiClient:
                     self._stats.invalid_packets += 1
                     self._stats.last_error = str(exc)
                 continue
-            self._record_state(state)
+            self._record_state(state, raw_packet=packet)
 
-    def _record_state(self, state: StatePacket) -> None:
-        arrived = time.monotonic()
+    def _record_state(self, state: StatePacket, raw_packet=b"") -> None:
+        arrived_ns = time.monotonic_ns()
+        arrived = arrived_ns/1e9
         with self._state_condition:
             self._latest_state = state
+            self._latest_state_raw = raw_packet
+            self._latest_state_rx_ns = arrived_ns
             self._state_condition.notify_all()
 
         dropped = 0
@@ -280,7 +429,14 @@ class PochiClient:
         accepted_sequence = state.motors[0].command_sequence if state.motors else None
         rtt_ms = None
         if accepted_sequence is not None:
-            sent_at = self._send_times.pop(accepted_sequence, None)
+            with self._command_lock:
+                sent_at = self._send_times.pop(accepted_sequence, None)
+                revision = self._sent_revisions.pop(accepted_sequence, None)
+                trace = self._control_traces.get(revision)
+                if trace and not trace["echo_ns"]:
+                    trace["echo_ns"] = arrived_ns
+                    self._completed_control_traces.append(dict(trace))
+                    self._completed_control_traces = self._completed_control_traces[-256:]
             if sent_at is not None:
                 rtt_ms = (arrived - sent_at) * 1000.0
 

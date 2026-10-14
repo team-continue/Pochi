@@ -4,11 +4,9 @@ This is the first thing in the repo that commands the real motors with a
 trajectory rather than a slider, so it is deliberately staged: every mode below
 is a superset of the one before it, and the default mode sends nothing at all.
 
-Commands go over the *existing* ``pochi_hardware.web.server`` WebSocket rather
-than straight down ``PochiClient``.  That costs a message per joint per tick,
-which is affordable because the manoeuvre is quasi-static by design (it peaks at
-0.43 rad/s in simulation), and it buys the whole safety layer that server
-already implements and that a standalone script would have to reimplement:
+Commands go through the dedicated ``/control`` WebSocket owned by
+``pochi_hardware.web.server``: one complete binary target frame per tick and
+an independent binary telemetry stream. This retains the server safety layer:
 targets clamped to ``JOINT_LIMITS_RAD``, per-motor fault reporting, torque
 dropped automatically if this process dies, and -- the point -- the operator's
 browser stays connected to the same server with its TORQUE OFF and E-STOP
@@ -130,6 +128,12 @@ def joint_mapping() -> tuple[list[int], list[tuple[float, float]]]:
     return motor_ids, limits
 
 
+from pochi_client.control_wire import encode_request, decode_control_state, state_snapshot
+
+
+from fault_diagnostics import ReceivedFaults
+
+
 class Link:
     """One WebSocket to the control server, with the latest snapshot cached."""
 
@@ -139,27 +143,67 @@ class Link:
         self.snapshot: dict | None = None
         self.snapshot_at = 0.0
         self._reader: asyncio.Task | None = None
+        self.binary_control = url.rstrip("/").endswith("/control")
+        self.sequence = 0
+        self.timings = []
+        self._last_echo = None
+        self.reader_error = None
+        self.received_faults = ReceivedFaults()
 
     async def __aenter__(self) -> Link:
-        self.socket = await websockets.connect(self.url, max_size=None)
+        self.socket = await websockets.connect(self.url, max_size=16384, compression=None)
         self._reader = asyncio.create_task(self._read_loop())
         return self
 
     async def __aexit__(self, *_exc: object) -> None:
         if self._reader is not None:
             self._reader.cancel()
+            await asyncio.gather(self._reader, return_exceptions=True)
         if self.socket is not None:
             await self.socket.close()
 
     async def _read_loop(self) -> None:
         assert self.socket is not None
-        async for raw in self.socket:
-            message = json.loads(raw)
-            if message.get("type") == "error":
-                print(f"server error: {message.get('message')}", file=sys.stderr)
-                continue
-            self.snapshot = message
-            self.snapshot_at = time.monotonic()
+        try:
+            async for raw in self.socket:
+                if isinstance(raw, bytes):
+                    state, trace = decode_control_state(raw)
+                    message = state_snapshot(state, trace)
+                    key = (trace["sequence"], trace["created_ns"])
+                    if trace["echo_ns"] and key != self._last_echo:
+                        self.timings.append(dict(trace))
+                        self.timings = self.timings[-2048:]
+                        self._last_echo = key
+                else:
+                    message = json.loads(raw)
+                    if message.get("type") == "error":
+                        raise RuntimeError(f"server error: {message.get('message')}")
+                self.received_faults.observe(message)
+                self.snapshot = message
+                self.snapshot_at = time.monotonic()
+        except Exception as exc:
+            self.reader_error = exc
+        finally:
+            if self.reader_error is None:
+                self.reader_error = RuntimeError("control connection closed")
+
+    async def send_positions(self, motor_ids, targets):
+        if sorted(motor_ids) != list(range(12)) or len(targets) != 12:
+            raise ValueError("twelve unique CAN IDs required")
+        positions = [0.] * 12
+        for motor_id, position in zip(motor_ids, targets, strict=True):
+            positions[motor_id] = float(position)
+        if self.binary_control:
+            self.sequence = (self.sequence + 1) & 0xffffffff
+            await self.socket.send(encode_request(self.sequence, positions))
+        else:
+            await self.send({"type": "targets", "positionsRad": positions})
+
+    async def send_probe(self):
+        if not self.binary_control:
+            raise ValueError("latency probes require /control")
+        self.sequence = (self.sequence + 1) & 0xffffffff
+        await self.socket.send(encode_request(self.sequence))
 
     async def send(self, message: dict) -> None:
         assert self.socket is not None
@@ -168,16 +212,21 @@ class Link:
     async def wait_for_snapshot(self, timeout: float = 3.0) -> dict:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
+            if self.reader_error is not None:
+                raise RuntimeError(str(self.reader_error))
             if self.snapshot is not None:
-                return self.snapshot
+                return self.fresh_snapshot()
             await asyncio.sleep(0.02)
         raise TimeoutError(f"no snapshot from {self.url} within {timeout:.1f}s")
 
     def fresh_snapshot(self) -> dict:
+        if self.reader_error is not None:
+            raise RuntimeError(str(self.reader_error))
         if self.snapshot is None:
             raise RuntimeError("no snapshot yet")
         age = time.monotonic() - self.snapshot_at
-        if age > MAX_STATE_AGE_S:
+        state_age = (self.snapshot.get("stateAgeMs") or 0.) / 1000. + age
+        if max(age, state_age) > (.10 if self.binary_control else MAX_STATE_AGE_S):
             raise RuntimeError(f"state is {age:.2f}s stale -- link or Teensy is down")
         return self.snapshot
 
@@ -255,10 +304,8 @@ def preflight_trajectory(
 
 
 async def send_targets(link: Link, motor_ids: list[int], targets: np.ndarray) -> None:
-    for motor_id, position in zip(motor_ids, targets, strict=True):
-        await link.send(
-            {"type": "target", "motorId": int(motor_id), "positionRad": float(position)}
-        )
+    """One atomic complete command in CAN order per control tick."""
+    await link.send_positions(motor_ids, targets)
 
 
 def watchdog(
@@ -268,6 +315,8 @@ def watchdog(
     max_error_rad: float,
 ) -> None:
     """Raise if the robot is not doing what it was told."""
+    if snapshot.get("allTorqueEnabled") is False:
+        raise RuntimeError("torque was disabled -- explicit re-arm required")
     by_id = {motor["id"]: motor for motor in snapshot["motors"]}
     for i, motor_id in enumerate(motor_ids):
         motor = by_id[motor_id]
@@ -304,6 +353,8 @@ async def arm(link: Link, kp: float, kd: float) -> None:
     active = 0
     try:
         while time.monotonic() < deadline:
+            if getattr(link, "binary_control", False):
+                await link.send({"type": "controlHeartbeat"})
             snapshot = link.fresh_snapshot()
             active = int(snapshot["activeTorqueCount"])
             if active == 12:
@@ -468,7 +519,8 @@ async def run_hold(link: Link, args: argparse.Namespace) -> int:
             measured = measured_positions(snapshot, motor_ids)
             drift = math.degrees(np.abs(measured - targets).max())
             print(f"  max drift {drift:5.2f} deg", end="\r")
-            await asyncio.sleep(0.1)
+            await send_targets(link, motor_ids, targets)
+            await asyncio.sleep(0.02)
     except KeyboardInterrupt:
         pass
     except Exception as exc:  # noqa: BLE001
@@ -528,6 +580,8 @@ async def run_jog(link: Link, args: argparse.Namespace) -> int:
                 moved = delta * (fraction if phase > 0 else 1.0 - fraction)
                 target = origin + moved
                 snapshot = link.fresh_snapshot()
+                if snapshot.get("allTorqueEnabled") is False:
+                    raise RuntimeError("torque was disabled -- explicit re-arm required")
                 by_id = {motor["id"]: motor for motor in snapshot["motors"]}
                 position = by_id[motor_id]["positionRad"]
                 if position is None or by_id[motor_id]["errorCode"]:
@@ -699,7 +753,7 @@ def parse_args() -> argparse.Namespace:
         default="dryrun",
         help="dryrun (default) sends nothing",
     )
-    p.add_argument("--url", default="ws://127.0.0.1:8765/ws")
+    p.add_argument("--url", default="ws://127.0.0.1:8765/control")
     p.add_argument(
         "--yes", action="store_true", help="required for anything that moves"
     )

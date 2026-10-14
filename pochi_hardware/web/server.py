@@ -5,8 +5,12 @@ import argparse
 import asyncio
 import contextlib
 import math
+import json
 import threading
 import time
+from pathlib import Path
+
+from .calibration import CalibrationSession
 from collections.abc import AsyncIterator
 
 import uvicorn
@@ -25,6 +29,12 @@ from pochi_client import (
     MotorCommand,
     PochiClient,
 )
+
+from pochi_client.control_wire import PROBE, decode_request, encode_control_state
+
+CALIBRATION_PATH = Path(__file__).resolve().parents[1] / "calibration/joint_zero.json"
+
+CONTROL_TIMEOUT_S = 0.10
 
 MOTOR_INITIALIZED = 1 << 0
 MOTOR_CONNECTED = 1 << 1
@@ -92,6 +102,83 @@ class WebControlService:
         self.browser_count = 0
         self._targets = {joint.motor_id: 0.0 for joint in JOINTS}
         self._lock = threading.Lock()
+        self.control_owner = None
+        self.control_received_at = 0.0
+        self.control_revision = None
+        self.calibration = CalibrationSession(self)
+
+    def joint_limits(self, motor_id):
+        low, high = JOINT_LIMITS_RAD[JOINT_BY_ID[motor_id].joint]
+        offset = getattr(self.client, 'zero_offsets', (0.,)*12)[motor_id]
+        return max(low, low-offset), min(high, high-offset)
+
+    def acquire_control(self, owner: object) -> None:
+        if self.calibration.active:
+            raise ValueError('finish calibration and turn torque OFF before connecting a controller')
+        with self._lock:
+            if self.control_owner is not None:
+                raise ValueError("another control program is connected")
+            if self.torque_enabled:
+                raise ValueError("turn torque off before connecting a controller")
+            self.control_owner = owner
+            self.control_received_at = time.monotonic()
+            self.control_revision = None
+        self.client.take_control_echoes()
+        self.touch_control()
+
+    def touch_control(self):
+        self.control_received_at = time.monotonic()
+        self.client.set_control_deadline(time.monotonic_ns() + int(CONTROL_TIMEOUT_S * 1e9))
+
+    def release_control(self, owner: object) -> None:
+        # A GUI connection must never keep a departed controller's torque on.
+        if self.control_owner is owner:
+            self.disable_all()
+            with self._lock:
+                self.control_owner = None
+                self.control_revision = None
+            self.client.set_control_deadline(None)
+
+    def check_control_timeout(self) -> None:
+        if (self.control_owner is not None and self.torque_enabled
+                and (self.client.control_timeout_latched
+                     or time.monotonic() - self.control_received_at > CONTROL_TIMEOUT_S)):
+            self.disable_all()
+
+    def set_targets(self, positions, *, trace=None) -> None:
+        positions = tuple(float(x) for x in positions)
+        if len(positions) != 12 or not all(math.isfinite(x) for x in positions):
+            raise ValueError("exactly twelve finite CAN-order positions required")
+        targets = {}
+        commands = []
+        with self._lock:
+            for motor_id, value in enumerate(positions):
+                joint = JOINT_BY_ID[motor_id]
+                low, high = self.joint_limits(joint.motor_id)
+                targets[motor_id] = max(low, min(high, value))
+                commands.append(MotorCommand(
+                    motor_id=motor_id, control_mode=CONTROL_MIT,
+                    flags=COMMAND_ENABLE if motor_id in self._requested_motor_ids else 0,
+                    position_rad=targets[motor_id], velocity_rad_s=0.,
+                    kp=self.kp, kd=self.kd, torque_nm=0.))
+            if trace is None:
+                self.client.set_all_mit(commands)
+            else:
+                self.control_revision = self.client.set_control_mit(commands, **trace)
+            self._targets = targets
+
+    def handle_control_frame(self, frame: bytes) -> None:
+        self.check_control_timeout()
+        received_ns = time.monotonic_ns()
+        kind, sequence, created_ns, positions = decode_request(frame)
+        trace = dict(sequence=sequence, created_ns=created_ns, received_ns=received_ns)
+        if kind == PROBE:
+            if self.torque_enabled:
+                raise ValueError("latency probes require torque off")
+            self.control_revision = self.client.trace_current_commands(**trace)
+        else:
+            self.set_targets(positions, trace=trace)
+        self.touch_control()
 
     def register_browser(self) -> None:
         with self._lock:
@@ -100,7 +187,7 @@ class WebControlService:
     def unregister_browser(self) -> None:
         with self._lock:
             self.browser_count = max(0, self.browser_count - 1)
-            should_disable = self.browser_count == 0
+            should_disable = self.browser_count == 0 and self.control_owner is None
         if should_disable:
             self.disable_all()
 
@@ -119,9 +206,9 @@ class WebControlService:
             or not (motor.flags & MOTOR_CONNECTED)
             or bool(motor.flags & MOTOR_FAULT)
             or not (
-                JOINT_LIMITS_RAD[joint.joint][0]
+                self.joint_limits(joint.motor_id)[0]
                 <= motor.position_rad
-                <= JOINT_LIMITS_RAD[joint.joint][1]
+                <= self.joint_limits(joint.motor_id)[1]
             )
         ]
 
@@ -155,6 +242,8 @@ class WebControlService:
 
         with self._lock:
             self.client.clear_emergency_stop()
+            if getattr(self.client, "control_timeout_latched", False):
+                self.client.reset_control_timeout()
             self.client.set_all_mit(commands)
             self._targets = targets
             self._requested_motor_ids = set(JOINT_BY_ID)
@@ -164,7 +253,7 @@ class WebControlService:
             self._firmware_active_seen = False
             self._firmware_arm_accepted = False
 
-    def disable_all(self) -> None:
+    def disable_all(self, *, preserve_calibration_save=False) -> None:
         with self._lock:
             self.client.disable_all()
             self.torque_enabled = False
@@ -172,6 +261,8 @@ class WebControlService:
             self._enable_pending_until = 0.0
             self._firmware_active_seen = False
             self._firmware_arm_accepted = False
+
+        self.calibration.torque_off(preserve_save=preserve_calibration_save)
 
     def set_motor_enabled(self, motor_id: int, enabled: bool) -> None:
         if isinstance(motor_id, bool) or motor_id not in JOINT_BY_ID:
@@ -198,6 +289,8 @@ class WebControlService:
 
         with self._lock:
             self.client.clear_emergency_stop()
+            if getattr(self.client, "control_timeout_latched", False):
+                self.client.reset_control_timeout()
             self._targets[motor_id] = motor.position_rad
             self.client.set_mit(
                 motor_id,
@@ -219,7 +312,7 @@ class WebControlService:
         if not math.isfinite(display_position_rad):
             raise ValueError("positionRad must be finite")
         joint = JOINT_BY_ID[motor_id]
-        low, high = JOINT_LIMITS_RAD[joint.joint]
+        low, high = self.joint_limits(joint.motor_id)
         clamped = max(low, min(high, display_position_rad))
         with self._lock:
             self._targets[motor_id] = clamped
@@ -243,16 +336,8 @@ class WebControlService:
         with self._lock:
             self.kp = kp
             self.kd = kd
-            for motor_id in sorted(self._requested_motor_ids):
-                self.client.set_mit(
-                    motor_id,
-                    position_rad=self._targets[motor_id],
-                    velocity_rad_s=0.0,
-                    kp=self.kp,
-                    kd=self.kd,
-                    torque_nm=0.0,
-                    enable=True,
-                )
+            targets = tuple(self._targets[i] for i in range(12))
+        self.set_targets(targets)
 
     def zero_all_targets(self) -> None:
         with self._lock:
@@ -278,6 +363,8 @@ class WebControlService:
             self._enable_pending_until = 0.0
             self._firmware_active_seen = False
             self._firmware_arm_accepted = False
+
+        self.calibration.torque_off()
 
     def _sync_firmware_safety(self, state: object | None) -> None:
         if state is None:
@@ -338,8 +425,40 @@ class WebControlService:
                     enable=True,
                 )
 
-    def handle_message(self, message: dict[str, object]) -> None:
+    def handle_message(self, message: dict[str, object], *, controller=False, browser=None) -> None:
         message_type = message.get("type")
+        safe_stop = message_type == 'emergencyStop' or (
+            message_type in ('torque', 'motorTorque') and message.get('enabled') is False)
+        if message_type in ('calibrationStart', 'calibrationNudge', 'calibrationSave', 'calibrationHeartbeat'):
+            if controller or self.control_owner is not None:
+                raise ValueError('calibration is available only from the browser without a controller')
+            if message_type == 'calibrationStart':
+                self.calibration.start(browser, message.get('bodySupported'))
+            elif message_type == 'calibrationNudge':
+                self.calibration.nudge(browser, message.get('motorId'), message.get('direction'), message.get('stepDeg'))
+            elif message_type == 'calibrationSave':
+                self.calibration.capture(browser)
+            else:
+                self.calibration.heartbeat(browser)
+            return
+        if self.calibration.active and not safe_stop:
+            raise ValueError('calibration owns targets and gains; use calibration arrows or TORQUE OFF')
+        if self.calibration.active and safe_stop and message_type == 'motorTorque':
+            self.disable_all()
+            return
+        if self.control_owner is not None and not controller:
+            safe_stop = message_type == "emergencyStop" or (
+                message_type in ("torque", "motorTorque") and message.get("enabled") is False)
+            if not safe_stop:
+                raise ValueError("controller owns targets and gains; TORQUE OFF / E-STOP remain available")
+        if controller:
+            self.check_control_timeout()
+            self.touch_control()
+        if message_type == "controlHeartbeat" and controller:
+            return
+        if message_type == "targets":
+            self.set_targets(message.get("positionsRad", ()))
+            return
         if message_type == "torque":
             enabled = message.get("enabled")
             if not isinstance(enabled, bool):
@@ -453,7 +572,7 @@ class WebControlService:
                 motor.status == MOTOR_MODE_RUN
             )
             active_torque_count += int(motor_torque_enabled)
-            low, high = JOINT_LIMITS_RAD[joint.joint]
+            low, high = self.joint_limits(joint.motor_id)
             motor_can_enable = (
                 firmware_ready
                 and connected
@@ -565,6 +684,8 @@ class WebControlService:
             "gains": {"kp": kp, "kd": kd},
             "stateAgeMs": state_age * 1000.0 if math.isfinite(state_age) else None,
             "motors": motors,
+            "calibration": self.calibration.snapshot(),
+            "controllerConnected": self.control_owner is not None,
             "imu": imu_payload,
             "stats": {
                 "stateHz": stats.state_hz,
@@ -578,16 +699,24 @@ class WebControlService:
 
 
 def create_app(client: PochiClient | None = None) -> FastAPI:
-    hardware_client = client or PochiClient()
+    hardware_client = client or PochiClient(calibration_path=CALIBRATION_PATH)
     service = WebControlService(hardware_client)
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         hardware_client.disable_all()
         hardware_client.start()
+        async def calibration_loop():
+            while True:
+                service._sync_firmware_safety(hardware_client.latest_state())
+                service.calibration.tick()
+                await asyncio.sleep(.02)
+        calibration_task = asyncio.create_task(calibration_loop())
         try:
             yield
         finally:
+            calibration_task.cancel()
+            await asyncio.gather(calibration_task, return_exceptions=True)
             service.disable_all()
             hardware_client.close()
 
@@ -614,6 +743,70 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
             }
         )
 
+    @app.websocket("/control")
+    async def control_endpoint(websocket: WebSocket) -> None:
+        await websocket.accept()
+        try:
+            service.acquire_control(websocket)
+        except ValueError as exc:
+            await websocket.send_json({"type": "error", "message": str(exc)})
+            await websocket.close(code=1008)
+            return
+        write_lock = asyncio.Lock()
+
+        async def receive_commands():
+            while True:
+                message = await websocket.receive()
+                if message["type"] == "websocket.disconnect":
+                    return
+                try:
+                    if message.get("bytes") is not None:
+                        service.handle_control_frame(message["bytes"])
+                    else:
+                        command = json.loads(message["text"])
+                        if not isinstance(command, dict):
+                            raise ValueError("control messages must be JSON objects")
+                        service.handle_message(command, controller=True)
+                except (ValueError, TypeError) as exc:
+                    # Invalid controller input is a stop, never a partial update.
+                    service.disable_all()
+                    async with write_lock:
+                        await websocket.send_json({"type": "error", "message": str(exc)})
+
+        async def transmit_states():
+            deadline = time.monotonic()
+            while True:
+                service.check_control_timeout()
+                service._sync_firmware_safety(hardware_client.latest_state())
+                packet, received_ns = hardware_client.latest_state_frame()
+                if packet:
+                    # Drain completed acknowledgements independently of the
+                    # latest target revision, so a slow reader cannot hide an
+                    # earlier command's echo when the next target arrives.
+                    traces = hardware_client.take_control_echoes()
+                    if not traces:
+                        traces = [hardware_client.control_trace(service.control_revision)]
+                    async with write_lock:
+                        for trace in traces:
+                            await websocket.send_bytes(encode_control_state(packet, received_ns, trace))
+                deadline += .005
+                await asyncio.sleep(max(0., deadline - time.monotonic()))
+                if time.monotonic() - deadline > .005:
+                    deadline = time.monotonic()
+
+        tasks = [asyncio.create_task(receive_commands()), asyncio.create_task(transmit_states())]
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                task.result()
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            service.release_control(websocket)
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
     @app.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket) -> None:
         await websocket.accept()
@@ -624,7 +817,7 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
                     message = await asyncio.wait_for(websocket.receive_json(), timeout=1.0 / 30.0)
                     if not isinstance(message, dict):
                         raise ValueError("WebSocket messages must be JSON objects")
-                    service.handle_message(message)
+                    service.handle_message(message, browser=websocket)
                 except TimeoutError:
                     pass
                 except ValueError as exc:
@@ -633,6 +826,8 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
         except WebSocketDisconnect:
             pass
         finally:
+            if service.calibration.active and service.calibration.owner is websocket:
+                service.disable_all()
             service.unregister_browser()
 
     return app
@@ -653,8 +848,9 @@ def main() -> None:
     configured_client = PochiClient(
         command_address=(args.command_host, args.command_port),
         state_bind=(args.state_host, args.state_port),
+        calibration_path=CALIBRATION_PATH,
     )
-    uvicorn.run(create_app(configured_client), host=args.host, port=args.port)
+    uvicorn.run(create_app(configured_client), host=args.host, port=args.port, ws_per_message_deflate=False)
 
 
 if __name__ == "__main__":
