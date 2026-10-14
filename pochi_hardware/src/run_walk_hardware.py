@@ -1,102 +1,43 @@
-"""Run the learned Pochi-Deliberate-Walk-v0 policy on the real robot, through
-the existing web control server.
+"""Run a walking policy through the existing Teensy/Web control server.
 
-This is the walking counterpart to ``run_standup_hardware.py`` and copies its
-safety architecture wholesale: commands go over the *existing*
-``pochi_hardware.web.server`` WebSocket (target clamping, per-motor fault
-reporting, torque-off-on-disconnect, the operator's browser stays live with
-its E-STOP), and the same staged ``--mode`` progression applies.
+Default: LP-ACRL V19/model5999, 50 Hz inference, 1.5 Hz phase guidance.
+Use --policy-profile deliberate for the previous 2.8-second gait checkpoint.
 
-Three things make this riskier than the stand-up script and shape everything
-below:
+Modes:
+  dryrun       Read hardware state and infer once, without sending targets.
+  command-test Read only the gamepad, build synthetic observations and infer;
+               no connection to the motor control server is created.
+  hold         Hold the current pose (requires --yes).
+  walk         Run from the standing stance (requires --yes).
+  standup-walk Stand up and hand over to walking (requires --yes).
 
-1. This checkpoint was trained against the *full-torque, full-speed* RS02
-   actuator model (``POCHI_ROBOT_CFG`` -- no speed limiting, unlike the
-   stand-up policy's ``POCHI_SLOW_ROBOT_CFG``), so nothing caps how hard or
-   fast the motors can be driven except the trained behaviour itself. It has
-   never touched real motors.
-2. The policy observes ``base_lin_vel`` (the base's own translational
-   velocity), which has no direct hardware sensor -- the IMU only reports
-   orientation, angular velocity and acceleration. This estimates it instead
-   with ``pochi_rl.control.state_estimator.BodyVelocityEstimator``, a Kalman
-   filter fusing the IMU with leg odometry from the joint encoders under a
-   no-slip assumption. Its contact detection is a torque threshold (no F/T
-   sensors exist) and its accuracy has not been checked against anything but
-   simulated data -- see ``pochi_rl/tests/test_state_estimator.py``.
-3. The checkpoint does not speak the robot's joint coordinates.  It was
-   trained before 9c1f1d3, back when the MJCF used the canonical leg frame;
-   since that commit a joint angle in the model *is* the angle the Teensy
-   reports, which negates six of the twelve.  ``--policy-joint-frame`` picks
-   which, and it defaults to the older frame because that is what every
-   checkpoint in ``pochi_rl/checkpoints/`` was trained in.  See
-   ``_CANONICAL_SIGN`` below.
+F710: hold LB, left stick for forward/lateral, right stick for yaw.
+D-pad up/down adjusts the speed fraction. Release LB to stop.
+START toggles damping during stand-up and walking (same as [d] while walking).
+A/B/X select stand/crouch/down; Y toggles auto squat; RB returns to walking.
+Use --pose-button BUTTON=ACTION to override those mappings.
+Default gains: kp=140, kd=1.5; damping: kp=0, kd=3.0.
+Space stops until LB has been released; q/Ctrl-C ends the walking loop.
+V19 command caps default to +/-0.5 m/s forward, +/-0.3 m/s lateral,
++/-0.6 rad/s yaw; initial gamepad speed fraction is 50 percent.
 
-Modes, in the order they should be run on a robot that has never done this:
-
-``dryrun``   (default) Connect, read state once, run the estimator and the
-             policy once, print the resulting observation and joint targets.
-             Sends nothing.
-``hold``     Torque on, hold the pose the robot is already in. Identical to
-             ``run_standup_hardware.py``'s -- proves gains/arming only.
-``walk``     The policy loop, at 50 Hz. Requires the robot already standing
-             at (or near) the default stance -- this checkpoint has no
-             get-up behaviour, that is ``run_standup_hardware.py``'s job.
-             Velocity commands come from the keyboard, live (see the key
-             legend printed at startup); releasing back to a stop is always
-             the safe option.
-``standup-walk``
-             Stands up (the same ``StandUpController``
-             ``run_standup_hardware.py --mode standup`` uses) and, without
-             ever dropping torque, hands off straight into the ``walk``
-             policy loop on the same connection. For testing on the floor
-             when a second operator to lift the robot for the held-up stage
-             below isn't available -- it does not replace what that stage is
-             for, so start with the command at zero and watch a few seconds
-             before touching a forward-speed key.
-
-Run ``walk`` for the first time with the robot lifted and fully supported by
-an operator, feet off the ground -- the script cannot detect this itself.
-Only move to a floor attempt once that looks sane: legs cycling in the
-RL -> FL -> RR -> FR order, no fault, no runaway tracking error.
-
-Usage (motors powered, from the repo root, web server already running):
-
-  uv run python pochi_hardware/src/run_walk_hardware.py                 # dryrun
-  uv run python pochi_hardware/src/run_walk_hardware.py --mode hold --yes
-  uv run python pochi_hardware/src/run_walk_hardware.py --mode walk --yes
-  uv run python pochi_hardware/src/run_walk_hardware.py --mode standup-walk --yes
-
-Keyboard, in ``walk`` mode (matches the sim playback viewer's own GUI
-bounds/step sizes, from ``pochi_rl.mjlab.deliberate_walk``'s
-``DeliberateVelocityCommand.create_gui``):
-
-  [i]/[k]  forward speed +/- 0.01 m/s   (trained range 0.00 to 0.14 m/s;
-                                         -0.14 to 0.14 with --omni, for a
-                                         checkpoint trained to walk backward too)
-  [u]/[o]  sideways speed +/- 0.005 m/s (trained range -0.025 to 0.025 m/s)
-  [j]/[l]  turn rate -/+ 0.01 rad/s     (trained range -0.15 to 0.15 rad/s)
-  [g]      "walk slowly" preset: 0.10 m/s forward, no turn (the validated demo)
-  [space]  stop (velocity command back to 0, 0, 0 -- the policy keeps running)
-  [d]      toggle damping mode: kp -> 0, kd -> --damping-kd (2.0 by default).
-           The policy is paused and the watchdog's tracking-error check is
-           skipped while this is on -- the joints go slack except for a
-           viscous damper, deliberately different from [q]/Ctrl-C, which
-           drops torque (and thus all resistance) entirely. Toggling it back
-           off resumes the policy from wherever the robot settled.
-  [q]      quit (Ctrl-C also drops torque)
+First check without motor commands:
+  .venv/bin/python pochi_hardware/src/run_walk_hardware.py --mode command-test
 """
 
 from __future__ import annotations
 
 import argparse
+import gc
+from contextlib import contextmanager
 import asyncio
-import csv
 import hashlib
 import json
 import math
 import sys
 import time
 from pathlib import Path
+from dataclasses import asdict
 
 # The controller/estimator/policy loader live in pochi_rl, a separate uv
 # project; this script runs in the hardware venv, so reach into its source
@@ -112,9 +53,17 @@ from pochi_rl.control.state_estimator import (
     StateEstimatorConfig,
     gravity_direction_body,
 )
-from pochi_rl.policy_io import load_actor
 from pochi_rl.robot import DEFAULT_JOINT_POS, JOINT_NAMES, MOTOR_SIGN
 from pochi_rl.task_spec import POCHI_TASK_SPEC
+
+from walk_target_limits import limit_walk_targets, limit_columns, limit_values
+from gamepad import Gamepad, pose_button_mapping
+from gamepad_poses import GamepadPoseController
+from imu_stationary_reset import StationaryImuReset
+from walk_policy_profiles import (
+    V19, PROFILES, V19_EXPORT, LEGACY_CHECKPOINT,
+    PhaseClock, command_ranges, get_profile, load_walk_policy, phase_at, policy_action,
+)
 from run_standup_hardware import (
     Link,
     _raw_terminal,
@@ -128,19 +77,10 @@ from run_standup_hardware import (
     watchdog,
 )
 
-# --- Pochi-Deliberate-Walk-v0's own numbers ----------------------------------
-# Mirrors pochi_rl.mjlab.deliberate_walk.DeliberateWalkSpec /
-# DeliberateVelocityCommand.create_gui exactly (see
-# origin/feature/deliberate-walk, not merged into this branch -- this script
-# only needs the few constants below, not the training-side env code, which
-# needs mjlab). Keep these in step if that spec ever changes.
-GAIT_PERIOD_S = 2.8
-COMMAND_THRESHOLD = 0.025
-COMMAND_RANGES = {
-    "vx": (0.0, 0.14),
-    "vy": (-0.025, 0.025),
-    "wz": (-0.15, 0.15),
-}
+# Default LP-ACRL V19 profile. Legacy checkpoints select their own profile.
+GAIT_PERIOD_S = 1.0 / V19.frequency_hz
+COMMAND_THRESHOLD = V19.threshold
+COMMAND_RANGES = {"vx": (-0.5, 0.5), "vy": (-0.3, 0.3), "wz": (-0.6, 0.6)}
 COMMAND_STEPS = {"vx": 0.01, "vy": 0.005, "wz": 0.01}
 WALK_SLOWLY_COMMAND = (0.10, 0.0, 0.0)
 
@@ -271,6 +211,77 @@ def imu_reading(snapshot: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return quaternion, gyro, accel
 
 
+
+def _imu_reset(args):
+    if getattr(args, "no_imu_stationary_reset", False):
+        return None
+    if not hasattr(args, "_imu_stationary_reset"):
+        args._imu_stationary_reset = StationaryImuReset()
+    return args._imu_stationary_reset
+
+
+def _walk_imu_reading(snapshot, args):
+    raw = imu_reading(snapshot)
+    reset = _imu_reset(args)
+    if reset is None:
+        return raw
+    snapshot["imuReset"] = dict(reset.metadata(), raw_gyro=raw[1].tolist(), raw_accel=raw[2].tolist())
+    return reset.correct(*raw)
+
+
+def _report_imu_reset(reset):
+    print("\nIMU stationary reset: " + json.dumps(reset.last_event), flush=True)
+
+
+async def _startup_imu_reset(link, args, motor_ids):
+    reset = _imu_reset(args)
+    if reset is None:
+        return link.fresh_snapshot()
+    reset.clear_window()
+    print("IMU stationary reset: sampling before torque enable (about 1 s)", flush=True)
+    deadline = time.monotonic()+5.0
+    while time.monotonic() < deadline:
+        snapshot = link.fresh_snapshot()
+        q, gyro, accel = imu_reading(snapshot)
+        if reset.observe(imu=snapshot["imu"], quaternion=q, gyro=gyro, accel=accel,
+                         joint_vel=measured_velocities(snapshot, motor_ids),
+                         now=time.monotonic(), reason="startup"):
+            _report_imu_reset(reset)
+            return snapshot
+        await asyncio.sleep(.02)
+    print("IMU stationary reset skipped: " + reset.last_rejection, flush=True)
+    reset.clear_window()
+    return link.fresh_snapshot()
+
+
+def _down_imu_reset(args, motion, snapshot, estimator, motor_ids, tracking_ok):
+    reset = _imu_reset(args)
+    if reset is None:
+        return False
+    if not motion.settled_down:
+        args._imu_down_reset_done = False
+        reset.clear_window()
+        return False
+    if getattr(args, "_imu_down_reset_done", False):
+        return False
+    if not tracking_ok:
+        reset.clear_window()
+        return False
+    try:
+        q, gyro, accel = imu_reading(snapshot)
+        done = reset.observe(imu=snapshot["imu"], quaternion=q, gyro=gyro, accel=accel,
+                             joint_vel=measured_velocities(snapshot, motor_ids),
+                             now=time.monotonic(), reason="pose-down")
+    except (RuntimeError, KeyError):
+        reset.clear_window()
+        return False
+    if done:
+        estimator.reset()
+        args._imu_down_reset_done = True
+        _report_imu_reset(reset)
+    return done
+
+
 def measured_velocities(snapshot: dict, motor_ids: list[int]) -> np.ndarray:
     by_id = {motor["id"]: motor for motor in snapshot["motors"]}
     out = np.zeros(len(motor_ids))
@@ -290,12 +301,8 @@ def measured_torques(snapshot: dict, motor_ids: list[int]) -> np.ndarray:
 
 
 def gait_phase(elapsed_s: float, command: np.ndarray) -> np.ndarray:
-    """(sin, cos) of the deliberate-walk gait clock -- see module docstring."""
-    moving = (math.hypot(command[0], command[1]) + abs(command[2])) > COMMAND_THRESHOLD
-    if not moving:
-        return np.zeros(2)
-    angle = 2.0 * math.pi * elapsed_s / GAIT_PERIOD_S
-    return np.array([math.sin(angle), math.cos(angle)])
+    """Default V19 phase at a specified moving time; the loop uses PhaseClock."""
+    return phase_at(elapsed_s, command)
 
 
 def build_observation(
@@ -309,6 +316,7 @@ def build_observation(
     last_action: np.ndarray,
     elapsed_s: float,
     sign: np.ndarray,
+    phase: np.ndarray | None = None,
 ) -> np.ndarray:
     """The 50-dim actor input, in exactly the order the training env built it:
     base_lin_vel, base_ang_vel, projected_gravity, velocity_commands,
@@ -317,7 +325,7 @@ def build_observation(
     ``joint_pos``/``joint_vel`` arrive in motor coordinates; ``sign`` carries
     them into the frame the checkpoint was trained in (see ``frame_sign``)."""
     joint_pos_rel = sign * (joint_pos - _DEFAULT_JOINT_POS)
-    phase = gait_phase(elapsed_s, command)
+    phase = gait_phase(elapsed_s, command) if phase is None else phase
     return np.concatenate(
         [
             base_lin_vel,
@@ -336,11 +344,12 @@ class Teleop:
     """Live (vx, vy, wz) command, nudged by keypresses. See the module
     docstring for the key legend; bounds/steps match the sim playback GUI."""
 
-    def __init__(self, *, vx_range: tuple[float, float] = COMMAND_RANGES["vx"]) -> None:
+    def __init__(self, *, vx_range: tuple[float, float] = COMMAND_RANGES["vx"], ranges=None) -> None:
         self.command = np.zeros(3)
         # Only vx varies by checkpoint (forward-only vs. --omni's symmetric
         # range) -- vy and wz are already symmetric and shared by all of them.
-        self.ranges = {**COMMAND_RANGES, "vx": vx_range}
+        self.ranges = dict(ranges) if ranges is not None else {**COMMAND_RANGES, "vx": vx_range}
+        self.gamepad_stop_latched = False
 
     def handle_key(self, key: str) -> None:
         if key == "i":
@@ -359,6 +368,12 @@ class Teleop:
             self.command = np.array(WALK_SLOWLY_COMMAND)
         elif key == " ":
             self.command = np.zeros(3)
+            self.gamepad_stop_latched = True
+
+    def update_gamepad(self, gamepad):
+        if not gamepad.deadman:
+            self.gamepad_stop_latched = False
+        self.command = np.zeros(3) if self.gamepad_stop_latched else gamepad.command(self.ranges)
 
     def _nudge(self, axis: str, delta: float) -> None:
         index = {"vx": 0, "vy": 1, "wz": 2}[axis]
@@ -377,7 +392,11 @@ async def run_dryrun(link: Link, args: argparse.Namespace) -> int:
             print(f"  - {problem}")
         return 1
 
-    actor = load_actor(args.checkpoint)
+    snapshot = await _startup_imu_reset(link, args, motor_ids)
+
+    actor = getattr(args, "_loaded_actor", None)
+    if actor is None:
+        actor = load_walk_policy(args)
     estimator = BodyVelocityEstimator(
         StateEstimatorConfig(contact_torque_threshold_nm=args.contact_torque_threshold)
     )
@@ -385,7 +404,7 @@ async def run_dryrun(link: Link, args: argparse.Namespace) -> int:
     positions = measured_positions(snapshot, motor_ids)
     velocities = measured_velocities(snapshot, motor_ids)
     torques = measured_torques(snapshot, motor_ids)
-    quaternion, gyro, accel = imu_reading(snapshot)
+    quaternion, gyro, accel = _walk_imu_reading(snapshot, args)
 
     v_body = estimator.step(
         accel_body=accel,
@@ -397,7 +416,7 @@ async def run_dryrun(link: Link, args: argparse.Namespace) -> int:
         dt=1.0 / POCHI_TASK_SPEC.control.policy_hz,
     )
     g_body = gravity_direction_body(quaternion)
-    command = np.array(WALK_SLOWLY_COMMAND)
+    command = np.zeros(3)
     last_action = np.zeros(12)
     sign = frame_sign(args.policy_joint_frame)
     obs = build_observation(
@@ -410,10 +429,22 @@ async def run_dryrun(link: Link, args: argparse.Namespace) -> int:
         last_action=last_action,
         elapsed_s=0.0,
         sign=sign,
+        phase=PhaseClock(get_profile(args)).observation(command),
     )
-    with torch.inference_mode():
-        action = actor(torch.from_numpy(obs).unsqueeze(0)).squeeze(0).numpy()
+    action = policy_action(actor, obs, get_profile(args))
     targets = joint_targets(action, sign)
+    limited = limit_walk_targets(
+        targets, positions, velocities, positions, kp=args.kp, kd=args.kd,
+        torque_limit_nm=args.walk_estimated_torque_limit_nm,
+        rate_limit_rad_s=args.walk_target_rate_limit_rad_s,
+        dt=1.0/POCHI_TASK_SPEC.control.policy_hz, joint_limits=joint_mapping()[1],
+    )
+    targets = limited.targets
+    if args.walk_estimated_torque_limit_nm or args.walk_target_rate_limit_rad_s:
+        print(f"walk target guard dryrun: estimated limit={args.walk_estimated_torque_limit_nm:g} Nm, "
+              f"rate={args.walk_target_rate_limit_rad_s:g} rad/s, "
+              f"limited={int(limited.limited.sum())}/12, "
+              f"max estimated PD={np.max(np.abs(limited.limited_pd_nm)):.3f} Nm")
 
     print(f"checkpoint:             {args.checkpoint}")
     print(
@@ -476,8 +507,10 @@ def run_metadata(args: argparse.Namespace, sign: np.ndarray) -> dict:
         "checkpoint": str(checkpoint),
         "checkpoint_sha256": digest,
         "policy_joint_frame": args.policy_joint_frame,
-        "omni": bool(args.omni),
-        "vx_range": [-0.14, 0.14] if args.omni else list(COMMAND_RANGES["vx"]),
+        "omni": get_profile(args) is V19 or bool(args.omni),
+        "policy_profile": args.policy_profile,
+        "command_ranges": command_ranges(args),
+        "vx_range": list(command_ranges(args)["vx"]),
         "joint_sign": [float(value) for value in sign],
         "joint_names": list(JOINT_NAMES),
         "default_joint_pos_motor_frame": [float(q) for q in _DEFAULT_JOINT_POS],
@@ -487,11 +520,40 @@ def run_metadata(args: argparse.Namespace, sign: np.ndarray) -> dict:
         "kp": float(args.kp),
         "kd": float(args.kd),
         "damping_kd": float(args.damping_kd),
+        "walk_target_guard": {
+            "version": 1, "scope": "walk policy targets only",
+            "runtime_profile": getattr(args, "_walk_target_guard_profile", "custom"),
+            "training_condition": getattr(args, "_walk_target_guard_training", None),
+            "estimated_torque_limit_nm": float(args.walk_estimated_torque_limit_nm),
+            "target_rate_limit_rad_s": float(args.walk_target_rate_limit_rad_s),
+            "formula": "kp*(target-q)-kd*qdot; zero target velocity and feedforward",
+            "conflict_priority": "estimated torque band over target slew band",
+            "hardware_current_limit": False,
+        },
         "max_error_deg": float(args.max_error_deg),
         "contact_torque_threshold": float(args.contact_torque_threshold),
-        "gait_period_s": GAIT_PERIOD_S,
+        "imu_stationary_reset": (_imu_reset(args).metadata() if _imu_reset(args) is not None
+                                 else {"enabled": False}),
+        "state_estimator_version": BodyVelocityEstimator.version,
+        "state_estimator_config": asdict(StateEstimatorConfig(
+            contact_torque_threshold_nm=args.contact_torque_threshold)),
+        "gait_period_s": 1 / get_profile(args).frequency_hz,
+        "phase_reset_on_stop": get_profile(args).reset_on_stop,
+        "action_clip": get_profile(args).action_clip,
+        "pose_buttons": pose_button_mapping(args.pose_button),
+        "pose_durations_s": {"entry": args.pose_entry_duration,
+                             "stand_crouch": args.stand_crouch_duration,
+                             "crouch_down": args.crouch_down_duration,
+                             "auto_hold": args.auto_squat_hold},
         "started_unix": time.time(),
     }
+
+
+from async_csv import AsyncCsvWriter
+from fault_diagnostics import diagnostic_columns, diagnostic_values
+
+TIMING_COLUMNS = ("sequence", "created_ns", "received_ns", "udp_sent_ns", "echo_ns",
+                  "state_rx_ns", "server_sent_ns", "policy_received_ns")
 
 
 class TickLogger:
@@ -510,8 +572,8 @@ class TickLogger:
         # Held open for the loop's lifetime and closed in its `finally`, not a
         # `with` block -- the loop calls `.log()` many times before `.close()`.
         self._file = open(path, "w", newline="")  # noqa: SIM115
-        self._writer = csv.writer(self._file)
-        self._writer.writerow(
+        self._writer = AsyncCsvWriter(self._file)
+        self._columns = (
             ["t", "wall_clock", "mode", "cmd_vx", "cmd_vy", "cmd_wz"]
             + ["v_est_x", "v_est_y", "v_est_z"]
             + ["gyro_x", "gyro_y", "gyro_z"]
@@ -523,7 +585,25 @@ class TickLogger:
             + [f"target_{name}" for name in JOINT_NAMES]
             + [f"action_{name}" for name in JOINT_NAMES]
             + [f"obs_{index}" for index in range(OBS_DIM)]
+            + [f"accel_{axis}" for axis in "xyz"]
+            + [f"quat_{axis}" for axis in "wxyz"]
+            + [f"v_raw_{axis}" for axis in "xyz"]
+            + [f"contact_{leg}" for leg in ("FL", "FR", "RL", "RR")]
+            + [f"odom_used_{leg}" for leg in ("FL", "FR", "RL", "RR")]
+            + ["odom_candidates", "odom_innovation_m_s", "odom_disagreement_m_s",
+               "odom_age_s", "state_age_ms"]
+            + [f"motor_age_ms_{name}" for name in JOINT_NAMES]
+            + [f"ack_{key}" for key in TIMING_COLUMNS]
+            + ["estimator_compute_ms", "policy_compute_ms"]
+            + diagnostic_columns(JOINT_NAMES)
+            + limit_columns(JOINT_NAMES)
+            + ["imu_reset_count", "imu_reset_reason"]
+            + [f"imu_raw_gyro_{axis}" for axis in "xyz"]
+            + [f"imu_raw_accel_{axis}" for axis in "xyz"]
+            + [f"imu_gyro_bias_{axis}" for axis in "xyz"]
+            + [f"imu_accel_bias_{axis}" for axis in "xyz"]
         )
+        self._writer.writerow(self._columns)
 
     def log(
         self,
@@ -541,12 +621,40 @@ class TickLogger:
         new_targets: np.ndarray,
         action: np.ndarray | None,
         obs: np.ndarray | None,
+        accel: np.ndarray | None = None,
+        quaternion: np.ndarray | None = None,
+        estimator: BodyVelocityEstimator | None = None,
+        snapshot: dict | None = None,
+        limit_result=None,
     ) -> None:
         """One row per tick, including damping ticks -- a gap in `t` used to be
         the only trace those left, which made a log impossible to line up with
         wall-clock events.  `action`/`obs` are None on those (no policy ran);
         the columns stay, empty."""
         max_error_deg = float(np.degrees(np.abs(positions - previous_targets)).max())
+        diag = estimator.diagnostics if estimator is not None else {}
+        motor_ids, _ = joint_mapping()
+        by_id = {m["id"]: m for m in (snapshot or {}).get("motors", [])}
+        extra = (
+            list(accel) if accel is not None else [""] * 3
+        ) + (list(quaternion) if quaternion is not None else [""] * 4)
+        extra += list(diag.get("raw_velocity", [""] * 3))
+        extra += [int(x) if x != "" else "" for x in diag.get("contacts", [""] * 4)]
+        extra += [int(x) if x != "" else "" for x in diag.get("used_legs", [""] * 4)]
+        extra += [diag.get(k, "") for k in (
+            "candidate_count", "innovation_norm_m_s", "leg_disagreement_m_s",
+            "last_correction_age_s")]
+        extra += [(snapshot or {}).get("stateAgeMs", "")]
+        extra += [by_id.get(i, {}).get("ageMs", "") for i in motor_ids]
+        extra += [(snapshot or {}).get("controlTiming", {}).get(key, "") for key in TIMING_COLUMNS]
+        extra += [(snapshot or {}).get("tickTiming", {}).get(key, "") for key in ("estimator_ms", "policy_ms")]
+        faults = diagnostic_values(snapshot, motor_ids, JOINT_NAMES)
+        extra += [faults.get(key, "") for key in diagnostic_columns(JOINT_NAMES)]
+        extra += limit_values(limit_result) if limit_result is not None else [""] * len(limit_columns(JOINT_NAMES))
+        reset = (snapshot or {}).get("imuReset", {})
+        extra += [reset.get("count", ""), (reset.get("last_event") or {}).get("reason", "")]
+        for field in ("raw_gyro", "raw_accel", "gyro_bias_rad_s", "accel_bias_m_s2"):
+            extra += reset.get(field, [""]*3)
         self._writer.writerow(
             [elapsed, time.time(), mode, *command, *v_body, *gyro, *gravity_body]
             + [max_error_deg]
@@ -556,13 +664,23 @@ class TickLogger:
             + list(new_targets)
             + (list(action) if action is not None else [""] * len(JOINT_NAMES))
             + (list(obs) if obs is not None else [""] * OBS_DIM)
+            + extra
         )
-        # Flushed every tick: the runs worth reading are the ones that end in
-        # an abort, and a half-written buffer loses exactly the last seconds.
-        self._file.flush()
+        # Row serialization and flush run on a bounded background writer.
+        # Normal abort cleanup drains the queue after torque has been disabled.
 
-    def close(self) -> None:
-        self._file.close()
+    def close(self, *, elapsed=None, reason="", snapshot=None, received_faults=None) -> None:
+        final_row = None
+        if elapsed is not None:
+            motor_ids, _ = joint_mapping()
+            values = diagnostic_values(snapshot, motor_ids, JOINT_NAMES, received_faults)
+            values.update(t=elapsed, wall_clock=time.time(), mode="shutdown",
+                          cmd_vx=0.0, cmd_vy=0.0, cmd_wz=0.0,
+                          event="shutdown", abort_reason=reason)
+            final_row = [values.get(key, "") for key in self._columns]
+        self._writer.close(final_row=final_row)
+        if self._writer.dropped_rows or self._writer.error:
+            print(f"CSV output: dropped={self._writer.dropped_rows} error={self._writer.error}", file=sys.stderr)
 
 
 async def _set_gains(link: Link, kp: float, kd: float) -> None:
@@ -573,22 +691,49 @@ async def _set_gains(link: Link, kp: float, kd: float) -> None:
     await link.send({"type": "gains", "kp": kp, "kd": kd})
 
 
+async def _set_damping(link, args, enabled, *, gamepad=None, teleop=None):
+    """Switch gains without disarming; restore stiffness only on a live-pose target."""
+    if enabled:
+        await _set_gains(link, 0.0, args.damping_kd)
+    motor_ids, _ = joint_mapping()
+    targets = measured_positions(link.fresh_snapshot(), motor_ids)
+    await send_targets(link, motor_ids, targets)
+    if not enabled:
+        await _set_gains(link, args.kp, args.kd)
+        if gamepad:
+            gamepad.require_deadman_release()
+    if teleop:
+        teleop.handle_key(" ")
+    print(
+        f"\ndamping mode {'ON' if enabled else 'OFF'} "
+        f"(kp={0 if enabled else args.kp:g}, "
+        f"kd={args.damping_kd if enabled else args.kd:g})"
+    )
+    return targets
+
+
 async def _walk_loop(
     link: Link,
     args: argparse.Namespace,
     motor_ids: list[int],
     initial_targets: np.ndarray,
+    gamepad: Gamepad | None = None,
 ) -> int:
     """The policy loop itself, at 50 Hz. Shared by ``run_walk`` (robot already
     standing when this is called) and ``run_standup_then_walk`` (robot has
     just finished standing up, on the *same* armed connection -- torque is
     never dropped between the two)."""
-    actor = load_actor(args.checkpoint)
+    actor = getattr(args, "_loaded_actor", None)
+    if actor is None:
+        actor = load_walk_policy(args)
     estimator = BodyVelocityEstimator(
         StateEstimatorConfig(contact_torque_threshold_nm=args.contact_torque_threshold)
     )
-    vx_range = (-0.14, 0.14) if args.omni else COMMAND_RANGES["vx"]
-    teleop = Teleop(vx_range=vx_range)
+    profile = get_profile(args)
+    clock = PhaseClock(profile)
+    ranges = command_ranges(args)
+    vx_range = ranges["vx"]
+    teleop = Teleop(ranges=ranges)
     control_dt = 1.0 / POCHI_TASK_SPEC.control.policy_hz
     max_error_rad = math.radians(args.max_error_deg)
     sign = frame_sign(args.policy_joint_frame)
@@ -598,9 +743,18 @@ async def _walk_loop(
         f"(sign {' '.join(f'{value:+.0f}' for value in sign)})"
     )
     print(f"vx range: {vx_range[0]:+.2f} to {vx_range[1]:+.2f} m/s")
+    if args.walk_estimated_torque_limit_nm or args.walk_target_rate_limit_rad_s:
+        print(f"walk target guard: estimated PD limit={args.walk_estimated_torque_limit_nm:g} Nm, "
+              f"target rate={args.walk_target_rate_limit_rad_s:g} rad/s; "
+              "torque band wins conflicts; not a hardware current limit")
+        guard_training = getattr(args, "_walk_target_guard_training", None)
+        if guard_training is not None and not guard_training["matches_runtime"]:
+            print("walk target guard: operator-selected runtime profile; "
+                  "model was trained at 8 Nm / 3 rad/s")
     print(
         "[i]/[k] forward +/-   [u]/[o] sideways +/-   [j]/[l] turn +/-\n"
-        "[g] walk slowly (0.10 m/s fwd)   [space] stop   [d] damping   [q] quit"
+        "[g] walk slowly (0.10 m/s fwd)   [space] stop   [d] damping   [q] quit\n"
+        "[1] stand [2] crouch [3] down [4] auto squat [r] return to walking"
     )
     logger = (
         TickLogger(args.log_file, metadata=run_metadata(args, sign))
@@ -613,6 +767,16 @@ async def _walk_loop(
     loop = asyncio.get_event_loop()
     keys: asyncio.Queue[str] = asyncio.Queue()
     loop.add_reader(sys.stdin.fileno(), lambda: keys.put_nowait(sys.stdin.read(1)))
+    gamepad = gamepad if gamepad is not None else _open_gamepad(args)
+    if gamepad:
+
+        def _read_gamepad() -> None:
+            for notice in gamepad.poll():
+                print(f"\n{notice}")
+            if not gamepad.connected:
+                loop.remove_reader(gamepad.fileno())
+
+        loop.add_reader(gamepad.fileno(), _read_gamepad)
 
     last_action = np.zeros(12)
     targets = initial_targets.copy()
@@ -620,34 +784,63 @@ async def _walk_loop(
     next_tick = time.monotonic()
     last_report = 0.0
     damping = False
+    shutdown_reason = "loop exited"
+    shutdown_snapshot = None
+    _, pose_limits = joint_mapping()
+    motion = GamepadPoseController(args, pose_limits)
     try:
         with _raw_terminal():
             while True:
+                pose_actions = (getattr(gamepad, "consume_pose_actions", lambda: [])()
+                                if gamepad else [])
+                if gamepad and gamepad.consume_damping_toggle():
+                    keys.put_nowait("d")
+                    pose_actions.clear()  # START takes priority over simultaneous face buttons.
+                damping_changed = False
                 while not keys.empty():
                     key = keys.get_nowait()
                     if key.lower() == "q" or key == "\x03":
                         raise KeyboardInterrupt
                     if key.lower() == "d":
                         damping = not damping
-                        if damping:
-                            await _set_gains(link, 0.0, args.damping_kd)
-                            print(
-                                f"\ndamping mode ON (kp=0, kd={args.damping_kd}) "
-                                "-- policy paused, joints free except for damping"
-                            )
-                        else:
-                            snapshot = link.fresh_snapshot()
-                            targets = measured_positions(snapshot, motor_ids)
-                            last_action = np.zeros(12)
-                            await _set_gains(link, args.kp, args.kd)
-                            print(
-                                f"\ndamping mode OFF -- resuming the policy at "
-                                f"kp={args.kp} kd={args.kd} from wherever it settled"
-                            )
+                        damping_changed = True
+                        motion.cancel_for_damping()
+                        targets = await _set_damping(
+                            link, args, damping, gamepad=gamepad, teleop=teleop
+                        )
+                        last_action = np.zeros(12)
+                        clock.reset()
+                        estimator.reset()
+                        if not damping and motion.active:
+                            motion.resume_from_damping(targets, resume_walk=False)
                         continue
-                    teleop.handle_key(key.lower() if key != " " else " ")
+                    pose_action = {"1": "stand", "2": "crouch", "3": "down",
+                                   "4": "auto-squat", "r": "walk"}.get(key.lower())
+                    if pose_action:
+                        pose_actions.append(pose_action)
+                    elif key == " " and motion.active:
+                        motion.pause()
+                    elif not motion.active:
+                        teleop.handle_key(key.lower() if key != " " else " ")
+                if not damping and not damping_changed:
+                    for action in pose_actions:
+                        print("\n-> " + motion.request(action, targets))
+                        teleop.handle_key(" ")
+                        if gamepad:
+                            gamepad.require_deadman_release()
+                        last_action = np.zeros(12)
+                        clock.reset()
+                        estimator.reset()
+                if motion.active:
+                    teleop.command = np.zeros(3)
+                    if gamepad and not gamepad.connected:
+                        motion.pause()
+                elif gamepad:
+                    teleop.update_gamepad(gamepad)
 
                 if damping:
+                    teleop.command = np.zeros(3)
+                    clock.reset()
                     snapshot = link.fresh_snapshot()
                     positions = measured_positions(snapshot, motor_ids)
                     await send_targets(link, motor_ids, positions)
@@ -658,7 +851,7 @@ async def _walk_loop(
                         # must not be able to abort it: a dead IMU here costs
                         # three columns, not the robot's torque.
                         try:
-                            quaternion, gyro, _ = imu_reading(snapshot)
+                            quaternion, gyro, _ = _walk_imu_reading(snapshot, args)
                             gravity = gravity_direction_body(quaternion)
                         except RuntimeError:
                             gyro = gravity = np.full(3, np.nan)
@@ -690,13 +883,61 @@ async def _walk_loop(
                         next_tick = time.monotonic()
                     continue
 
+                if motion.active:
+                    snapshot = link.fresh_snapshot()
+                    if not snapshot.get("allTorqueEnabled", False):
+                        raise RuntimeError("torque lost during scripted pose")
+                    positions = measured_positions(snapshot, motor_ids)
+                    watchdog(snapshot, motor_ids, targets, max_error_rad)
+                    previous_targets = targets.copy()
+                    tracking_ok = np.max(np.abs(positions-targets)) < math.radians(5)
+                    targets, returned = motion.act(positions, control_dt, tracking_ok=tracking_ok)
+                    _down_imu_reset(args, motion, snapshot, estimator, motor_ids, tracking_ok)
+                    if logger:
+                        try:
+                            quaternion, gyro, accel = _walk_imu_reading(snapshot, args)
+                            gravity = gravity_direction_body(quaternion)
+                        except RuntimeError:
+                            quaternion = accel = None
+                            gyro = gravity = np.full(3, np.nan)
+                        logger.log(
+                            elapsed=elapsed, mode=motion.label, command=np.zeros(3),
+                            v_body=np.zeros(3), gyro=gyro, gravity_body=gravity,
+                            positions=positions, velocities=measured_velocities(snapshot, motor_ids),
+                            torques=measured_torques(snapshot, motor_ids),
+                            previous_targets=previous_targets, new_targets=targets,
+                            action=None, obs=None, accel=accel, quaternion=quaternion, snapshot=snapshot,
+                        )
+                    await send_targets(link, motor_ids, targets)
+                    if returned:
+                        last_action = np.zeros(12)
+                        clock.reset()
+                        estimator.reset()
+                        teleop.handle_key(" ")
+                        if gamepad:
+                            gamepad.require_deadman_release()
+                        print("\nstanding -- walk policy resumed; release LB before moving")
+                    now = time.monotonic()
+                    if now-last_report >= 0.5:
+                        last_report = now
+                        print(f"  t={elapsed:6.2f}s  {motion.label}", end="\r")
+                    elapsed += control_dt
+                    next_tick += control_dt
+                    sleep_for = next_tick-time.monotonic()
+                    if sleep_for > 0:
+                        await asyncio.sleep(sleep_for)
+                    else:
+                        next_tick = time.monotonic()
+                    continue
+
                 snapshot = link.fresh_snapshot()
 
                 positions = measured_positions(snapshot, motor_ids)
                 velocities = measured_velocities(snapshot, motor_ids)
                 torques = measured_torques(snapshot, motor_ids)
-                quaternion, gyro, accel = imu_reading(snapshot)
+                quaternion, gyro, accel = _walk_imu_reading(snapshot, args)
 
+                estimator_started = time.monotonic_ns()
                 v_body = estimator.step(
                     accel_body=accel,
                     gyro_body=gyro,
@@ -706,6 +947,7 @@ async def _walk_loop(
                     joint_torque=torques,
                     dt=control_dt,
                 )
+                estimator_ms = (time.monotonic_ns() - estimator_started) / 1e6
                 g_body = gravity_direction_body(quaternion)
                 obs = build_observation(
                     base_lin_vel=v_body,
@@ -717,14 +959,22 @@ async def _walk_loop(
                     last_action=last_action,
                     elapsed_s=elapsed,
                     sign=sign,
+                    phase=clock.observation(teleop.command),
                 )
-                with torch.inference_mode():
-                    action = (
-                        actor(torch.from_numpy(obs).unsqueeze(0)).squeeze(0).numpy()
-                    )
+                policy_started = time.monotonic_ns()
+                action = policy_action(actor, obs, profile)
+                snapshot["tickTiming"] = dict(estimator_ms=estimator_ms, policy_ms=(time.monotonic_ns()-policy_started)/1e6)
                 last_action = action
                 previous_targets = targets
-                targets = joint_targets(action, sign)
+                policy_targets = joint_targets(action, sign)
+                limited = limit_walk_targets(
+                    policy_targets, positions, velocities, previous_targets,
+                    kp=args.kp, kd=args.kd,
+                    torque_limit_nm=args.walk_estimated_torque_limit_nm,
+                    rate_limit_rad_s=args.walk_target_rate_limit_rad_s,
+                    dt=control_dt, joint_limits=pose_limits,
+                )
+                targets = limited.targets
 
                 if logger:
                     logger.log(
@@ -741,6 +991,11 @@ async def _walk_loop(
                         new_targets=targets,
                         action=action,
                         obs=obs,
+                        accel=accel,
+                        quaternion=quaternion,
+                        estimator=estimator,
+                        snapshot=snapshot,
+                        limit_result=limited,
                     )
 
                 # Checked here, after everything above is already computed
@@ -750,6 +1005,7 @@ async def _walk_loop(
                 # after-the-fact diagnosis.
                 watchdog(snapshot, motor_ids, previous_targets, max_error_rad)
                 await send_targets(link, motor_ids, targets)
+                clock.advance(teleop.command, control_dt)
 
                 now = time.monotonic()
                 if now - last_report >= 0.5:
@@ -757,7 +1013,16 @@ async def _walk_loop(
                     print(
                         f"  t={elapsed:6.2f}s  cmd=({teleop.command[0]:+.3f},"
                         f"{teleop.command[1]:+.3f},{teleop.command[2]:+.3f})  "
-                        f"v_est=({v_body[0]:+.3f},{v_body[1]:+.3f},{v_body[2]:+.3f})",
+                        + (
+                            f"pad={'ON ' if gamepad.deadman else 'off'} "
+                            f"lim={gamepad.speed_limit * 100:3.0f}%  "
+                            if gamepad
+                            else ""
+                        )
+                        + f"v_est=({v_body[0]:+.3f},{v_body[1]:+.3f},{v_body[2]:+.3f})"
+                        + (f" guard={int(limited.limited.sum())}/12"
+                           f" rate_override={int(limited.rate_overridden.sum())}"
+                           if args.walk_estimated_torque_limit_nm or args.walk_target_rate_limit_rad_s else ""),
                         end="\r",
                     )
 
@@ -769,17 +1034,119 @@ async def _walk_loop(
                 else:
                     next_tick = time.monotonic()
     except KeyboardInterrupt:
+        shutdown_reason = "interrupted"
+        shutdown_snapshot = getattr(link, "snapshot", None) or locals().get("snapshot")
         print("\ninterrupted -- dropping torque")
         await disarm(link)
         return 130
     except Exception as exc:  # noqa: BLE001 - any surprise means stop the robot
+        shutdown_reason = f"ABORT: {exc}"
+        shutdown_snapshot = getattr(link, "snapshot", None) or locals().get("snapshot")
         print(f"\nABORT: {exc}", file=sys.stderr)
         await disarm(link, emergency=True)
         return 1
     finally:
         loop.remove_reader(sys.stdin.fileno())
+        if gamepad:
+            if gamepad.connected:
+                loop.remove_reader(gamepad.fileno())
+            gamepad.close()
         if logger:
-            logger.close()
+            received = getattr(link, "received_faults", None)
+            logger.close(elapsed=elapsed, reason=shutdown_reason,
+                         snapshot=shutdown_snapshot or getattr(link, "snapshot", None),
+                         received_faults=received.by_motor if received is not None else None)
+
+
+def _open_gamepad(args: argparse.Namespace) -> Gamepad | None:
+    if args.joystick == "none":
+        return None
+    if not Path(args.joystick).exists():
+        print(f"no gamepad at {args.joystick} -- keyboard only")
+        return None
+    try:
+        gamepad = Gamepad(args.joystick, speed_limit=args.joystick_speed_limit,
+                          pose_buttons=pose_button_mapping(args.pose_button))
+    except OSError as exc:
+        print(f"cannot open gamepad {args.joystick} ({exc}) -- keyboard only")
+        return None
+    print(
+        f"gamepad: {gamepad.name} ({args.joystick}) -- owns the velocity command; "
+        "hold [LB] to move, [START] = damping ON/OFF, D-pad up/down = speed limit "
+        f"(now {gamepad.speed_limit * 100:.0f} %)"
+    )
+    print("pose buttons: " + ", ".join(f"[{b}]={a}" for b, a in gamepad.pose_buttons.items()))
+    return gamepad
+
+
+async def run_command_test(args):
+    """Read the controller and infer on synthetic stance; no motor connection."""
+    actor = getattr(args, "_loaded_actor", None)
+    if actor is None:
+        actor = load_walk_policy(args)
+    profile = get_profile(args)
+    clock = PhaseClock(profile)
+    gamepad = _open_gamepad(args)
+    if gamepad is None:
+        print("command-test requires an available joystick", file=sys.stderr)
+        return 1
+    teleop = Teleop(ranges=command_ranges(args))
+    dt = 1 / POCHI_TASK_SPEC.control.policy_hz
+    sign = frame_sign(args.policy_joint_frame)
+    last_action = np.zeros(12)
+    start = next_tick = time.monotonic()
+    report_at = 0.0
+    samples = []
+    damping = False
+    print("COMMAND TEST: synthetic robot state; motor transport is not opened", flush=True)
+    print(f"profile={profile.name} inference_hz={1/dt:g} phase_hz={profile.frequency_hz:g}", flush=True)
+    try:
+        while time.monotonic() - start < args.duration:
+            for notice in gamepad.poll():
+                print(notice, flush=True)
+            if gamepad.consume_damping_toggle():
+                damping = not damping
+                teleop.handle_key(" ")
+                clock.reset()
+                last_action = np.zeros(12)
+                if not damping:
+                    gamepad.require_deadman_release()
+                print(f"SIMULATED damping {'ON' if damping else 'OFF'}", flush=True)
+            teleop.update_gamepad(gamepad)
+            if damping:
+                teleop.command = np.zeros(3)
+            phase = clock.observation(teleop.command)
+            obs = build_observation(
+                base_lin_vel=np.zeros(3), base_ang_vel=np.zeros(3),
+                gravity_body=np.array([0., 0., -1.]), command=teleop.command,
+                joint_pos=_DEFAULT_JOINT_POS.copy(), joint_vel=np.zeros(12),
+                last_action=last_action, elapsed_s=0., sign=sign, phase=phase,
+            )
+            inference_start = time.monotonic()
+            last_action = np.zeros(12) if damping else policy_action(actor, obs, profile)
+            pose_actions = getattr(gamepad, "consume_pose_actions", lambda: [])()
+            if pose_actions:
+                print("INPUT ONLY pose actions: " + ", ".join(pose_actions), flush=True)
+            sample = dict(pose_actions=pose_actions, damping=damping, kp=0.0 if damping else args.kp,
+                kd=args.damping_kd if damping else args.kd, t=time.monotonic()-start, connected=gamepad.connected,
+                deadman=gamepad.deadman, speed_limit=gamepad.speed_limit,
+                command=teleop.command.tolist(), observation_command=obs[9:12].tolist(),
+                phase=phase.tolist(), inference_ms=(time.monotonic()-inference_start)*1000)
+            samples.append(sample)
+            if sample["t"] - report_at >= .25:
+                report_at = sample["t"]
+                print(json.dumps(sample), flush=True)
+            clock.advance(teleop.command, dt)
+            next_tick += dt
+            await asyncio.sleep(max(0, next_tick-time.monotonic()))
+        return 0
+    finally:
+        gamepad.close()
+        if args.log_file:
+            Path(args.log_file).write_text(json.dumps(dict(
+                mode="command-test", motor_transport_opened=False,
+                policy_profile=profile.name, gamepad=gamepad.name,
+                command_ranges=teleop.ranges, samples=samples), indent=2) + "\n")
 
 
 async def run_walk(link: Link, args: argparse.Namespace) -> int:
@@ -791,6 +1158,8 @@ async def run_walk(link: Link, args: argparse.Namespace) -> int:
         for problem in problems:
             print(f"  - {problem}")
         return 1
+
+    snapshot = await _startup_imu_reset(link, args, motor_ids)
 
     start = measured_positions(snapshot, motor_ids)
     offset_deg = np.degrees(np.abs(start - _DEFAULT_JOINT_POS))
@@ -811,6 +1180,55 @@ async def run_walk(link: Link, args: argparse.Namespace) -> int:
         return 1
 
     return await _walk_loop(link, args, motor_ids, initial_targets=start)
+
+
+async def _standup_loop(link, args, motor_ids, limits, start, standup_cfg, gamepad):
+    """START pauses the standing ramp in damping; another press restarts from live pose."""
+    controller = StandUpController(standup_cfg)
+    controller.reset(start)
+    control_dt = 1.0 / POCHI_TASK_SPEC.control.policy_hz
+    max_error_rad = math.radians(args.max_error_deg)
+    targets = start.copy()
+    elapsed = 0.0
+    next_tick = time.monotonic()
+    damping = False
+    while elapsed < standup_cfg.total_duration_s + args.hold_s:
+        if gamepad:
+            for notice in gamepad.poll():
+                print(notice)
+            pending = getattr(gamepad, "consume_pose_actions", lambda: [])()
+            if pending:
+                print("pose buttons are available after initial stand-up; ignored: " + ", ".join(pending))
+            if gamepad.consume_damping_toggle():
+                if damping:
+                    live_pose = measured_positions(link.fresh_snapshot(), motor_ids)
+                    _, worst = preflight_trajectory(live_pose, standup_cfg, motor_ids, limits)
+                    if worst and not args.allow_clamp:
+                        raise RuntimeError("cannot resume stand-up: live-pose trajectory exceeds joint limits")
+                damping = not damping
+                targets = await _set_damping(link, args, damping, gamepad=gamepad)
+                if not damping:
+                    controller.reset(targets)
+                    elapsed = 0.0
+                    print("restarting stand-up from measured pose")
+        snapshot = link.fresh_snapshot()
+        measured = measured_positions(snapshot, motor_ids)
+        if damping:
+            if not snapshot.get("allTorqueEnabled", False):
+                raise RuntimeError("torque lost during stand-up damping")
+            targets = measured
+        else:
+            watchdog(snapshot, motor_ids, targets, max_error_rad)
+            targets = controller.act(measured, control_dt)
+            elapsed += control_dt
+        await send_targets(link, motor_ids, targets)
+        next_tick += control_dt
+        sleep_for = next_tick - time.monotonic()
+        if sleep_for > 0:
+            await asyncio.sleep(sleep_for)
+        else:
+            next_tick = time.monotonic()
+    return targets
 
 
 async def run_standup_then_walk(link: Link, args: argparse.Namespace) -> int:
@@ -836,6 +1254,8 @@ async def run_standup_then_walk(link: Link, args: argparse.Namespace) -> int:
             print(f"  - {problem}")
         return 1
 
+    snapshot = await _startup_imu_reset(link, args, motor_ids)
+
     start = measured_positions(snapshot, motor_ids)
     standup_cfg = StandUpConfig(
         settle_duration_s=args.settle_duration,
@@ -856,11 +1276,6 @@ async def run_standup_then_walk(link: Link, args: argparse.Namespace) -> int:
         )
         return 1
 
-    controller = StandUpController(standup_cfg)
-    controller.reset(start)
-    control_dt = 1.0 / POCHI_TASK_SPEC.control.policy_hz
-    max_error_rad = math.radians(args.max_error_deg)
-
     try:
         await arm(link, args.kp, args.kd)
     except Exception as exc:  # noqa: BLE001 - already disarmed by arm()
@@ -870,24 +1285,14 @@ async def run_standup_then_walk(link: Link, args: argparse.Namespace) -> int:
         f"standing up over {standup_cfg.total_duration_s:.2f}s -- Ctrl-C drops torque"
     )
 
-    targets = start.copy()
-    elapsed = 0.0
-    next_tick = time.monotonic()
+    gamepad = None
     try:
-        while elapsed < standup_cfg.total_duration_s + args.hold_s:
-            snapshot = link.fresh_snapshot()
-            watchdog(snapshot, motor_ids, targets, max_error_rad)
-            measured = measured_positions(snapshot, motor_ids)
-            targets = controller.act(measured, control_dt)
-            await send_targets(link, motor_ids, targets)
-
-            elapsed += control_dt
-            next_tick += control_dt
-            sleep_for = next_tick - time.monotonic()
-            if sleep_for > 0:
-                await asyncio.sleep(sleep_for)
-            else:
-                next_tick = time.monotonic()
+        gamepad = _open_gamepad(args)
+        targets = await _standup_loop(
+            link, args, motor_ids, limits, start, standup_cfg, gamepad
+        )
+        print("standing -- handing off to the walk policy (same connection, torque held on)")
+        return await _walk_loop(link, args, motor_ids, initial_targets=targets, gamepad=gamepad)
     except KeyboardInterrupt:
         print("\ninterrupted during stand-up -- dropping torque")
         await disarm(link)
@@ -897,10 +1302,9 @@ async def run_standup_then_walk(link: Link, args: argparse.Namespace) -> int:
         await disarm(link, emergency=True)
         return 1
 
-    print(
-        "standing -- handing off to the walk policy (same connection, torque held on)"
-    )
-    return await _walk_loop(link, args, motor_ids, initial_targets=targets)
+    finally:
+        if gamepad:
+            gamepad.close()
 
 
 def parse_args() -> argparse.Namespace:
@@ -910,30 +1314,23 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument(
         "--mode",
-        choices=("dryrun", "hold", "walk", "standup-walk"),
+        choices=("dryrun", "command-test", "hold", "walk", "standup-walk"),
         default="dryrun",
     )
-    p.add_argument("--url", default="ws://127.0.0.1:8765/ws")
+    p.add_argument("--url", default="ws://127.0.0.1:8765/control")
     p.add_argument(
         "--yes", action="store_true", help="required for anything that moves"
     )
-    p.add_argument(
-        "--checkpoint",
-        default=str(
-            Path(__file__).resolve().parents[2]
-            / "pochi_rl"
-            / "checkpoints"
-            / "pochi_deliberate_walk_model_950.pt"
-        ),
-    )
+    p.add_argument("--policy-profile", choices=tuple(PROFILES), default=V19.name)
+    p.add_argument("--checkpoint", default=None)
+    p.add_argument("--command-max-vx", type=float, default=0.5)
+    p.add_argument("--command-max-vy", type=float, default=0.3)
+    p.add_argument("--command-max-wz", type=float, default=0.6)
     p.add_argument(
         "--omni",
         action="store_true",
-        help="checkpoint was trained with a symmetric vx range "
-        "(-0.14 to 0.14 m/s) and can walk backward -- default is the "
-        "forward-only range (0.00 to 0.14) every non-omni checkpoint in "
-        "pochi_rl/checkpoints/ was trained on. vy/wz ranges are unaffected: "
-        "both are already symmetric and shared by every checkpoint.",
+        help="legacy deliberate profile only: enable backward commands; "
+        "LP-ACRL V19 always supports forward/backward/lateral/yaw commands",
     )
     p.add_argument(
         "--policy-joint-frame",
@@ -946,17 +1343,22 @@ def parse_args() -> argparse.Namespace:
         "Getting this wrong inverts six of the twelve joints and the robot "
         "will not walk (see _CANONICAL_SIGN)",
     )
-    # Conservative hardware defaults shared with the Teensy and web UI.
-    # Explicit --kp/--kd options can still be used for controlled tuning.
-    p.add_argument("--kp", type=float, default=14.0)
-    p.add_argument("--kd", type=float, default=0.05)
+    # Hardware gains requested by the operator; CLI options still override.
+    p.add_argument("--kp", type=float, default=140.0)
+    p.add_argument("--kd", type=float, default=1.5)
+    p.add_argument("--walk-estimated-torque-limit-nm", type=float, default=0.0,
+                   help="walk targets only: sampled-state MIT PD estimate cap (0=off); not a hardware current cap")
+    p.add_argument("--walk-target-rate-limit-rad-s", type=float, default=0.0,
+                   help="walk target slew cap (0=off); torque band takes priority if both constraints cannot fit")
     p.add_argument("--max-error-deg", type=float, default=DEFAULT_MAX_ERROR_DEG)
     p.add_argument("--contact-torque-threshold", type=float, default=3.0)
+    p.add_argument("--no-imu-stationary-reset", action="store_true",
+                   help="disable host gyro/accel zeroing at startup and settled down pose; orientation is always preserved")
     p.add_argument(
         "--damping-kd",
         type=float,
-        default=2.0,
-        help="walk/standup-walk only: kd used while damping mode ([d]) is on "
+        default=3.0,
+        help="walk/standup-walk only: kd used while damping mode (START / [d]) is on "
         "(kp forced to 0 -- a viscous damper toward zero joint velocity, not "
         "a hard stop and not a full disarm)",
     )
@@ -969,6 +1371,26 @@ def parse_args() -> argparse.Namespace:
         "tracking error the watchdog checks). A <name>.meta.json sidecar gets "
         "the checkpoint, its hash, the joint frame and the gains",
     )
+    p.add_argument(
+        "--joystick",
+        default="/dev/input/js0",
+        help="command-test/walk/standup-walk: joystick device for velocity commands "
+        "('none' for keyboard only; skipped with a notice if it does not exist)",
+    )
+    p.add_argument(
+        "--joystick-speed-limit",
+        type=float,
+        default=0.5,
+        help="initial gamepad speed limit, as a fraction of the trained "
+        "command range (D-pad up/down changes it live in 10%% steps)",
+    )
+    p.add_argument("--pose-button", action="append", default=[], metavar="BUTTON=ACTION",
+                   help="override A/B/X/Y/RB/BACK with stand/crouch/down/auto-squat/walk/none; "
+                        "repeatable; START damping and LB deadman stay reserved")
+    p.add_argument("--stand-crouch-duration", type=float, default=standup_cfg.rise_duration_s)
+    p.add_argument("--crouch-down-duration", type=float, default=standup_cfg.approach_duration_s)
+    p.add_argument("--pose-entry-duration", type=float, default=1.0)
+    p.add_argument("--auto-squat-hold", type=float, default=0.3)
     p.add_argument("--duration", type=float, default=10.0, help="hold mode only")
     # standup-walk mode only -- same defaults/meaning as run_standup_hardware.py.
     p.add_argument(
@@ -980,23 +1402,81 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--rise-duration", type=float, default=standup_cfg.rise_duration_s)
     p.add_argument("--hold-s", type=float, default=2.0)
     p.add_argument("--allow-clamp", action="store_true")
-    return p.parse_args()
+    args = p.parse_args()
+    try:
+        pose_button_mapping(args.pose_button)
+    except ValueError as exc:
+        p.error(str(exc))
+    for name in ("stand_crouch_duration", "crouch_down_duration", "pose_entry_duration", "auto_squat_hold"):
+        value = getattr(args, name)
+        if not math.isfinite(value) or value <= 0:
+            p.error(f"--{name.replace('_', '-')} must be positive and finite")
+    if args.checkpoint is None:
+        args.checkpoint = str(V19_EXPORT if get_profile(args) is V19 else LEGACY_CHECKPOINT)
+    for name, upper in (("kp", 500.0), ("kd", 5.0), ("damping_kd", 5.0)):
+        value = getattr(args, name)
+        if not math.isfinite(value) or not 0 <= value <= upper:
+            p.error(f"--{name.replace('_', '-')} must be finite and within [0, {upper}]")
+    for name, upper in (("walk_estimated_torque_limit_nm", 17.0), ("walk_target_rate_limit_rad_s", 25.0)):
+        value = getattr(args, name)
+        if not math.isfinite(value) or not 0 <= value <= upper:
+            p.error(f"--{name.replace('_', '-')} must be finite and within [0, {upper}]")
+    if args.walk_estimated_torque_limit_nm and args.kp <= 0:
+        p.error("--walk-estimated-torque-limit-nm requires positive --kp")
+    for name, upper in (("command_max_vx", 4.0), ("command_max_vy", 1.5), ("command_max_wz", 4.0)):
+        value = getattr(args, name)
+        if not math.isfinite(value) or not 0 < value <= upper:
+            p.error(f"--{name.replace('_', '-')} must be finite and within (0, {upper}]")
+    if not math.isfinite(args.contact_torque_threshold) or args.contact_torque_threshold <= 0:
+        p.error("--contact-torque-threshold must be positive and finite")
+    if not math.isfinite(args.duration) or args.duration <= 0:
+        p.error("--duration must be positive and finite")
+    if not math.isfinite(args.joystick_speed_limit) or not 0.1 <= args.joystick_speed_limit <= 1:
+        p.error("--joystick-speed-limit must be within [0.1, 1]")
+    return args
+
+
+@contextmanager
+def _defer_cyclic_gc():
+    """Keep cyclic collection pauses out of motor control, restoring the caller's state.
+
+    Reference-counted memory still gets freed normally. The caller must keep
+    its disarm/connection cleanup inside this scope, including error paths.
+    """
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if enabled:
+            gc.enable()
 
 
 async def main_async(args: argparse.Namespace) -> int:
-    async with Link(args.url) as link:
-        if args.mode == "hold":
-            return await run_hold(link, args)
-        if args.mode == "walk":
-            return await run_walk(link, args)
-        if args.mode == "standup-walk":
-            return await run_standup_then_walk(link, args)
-        return await run_dryrun(link, args)
+    torch.set_num_threads(1)
+    if args.mode == "command-test":
+        return await run_command_test(args)
+    if args.mode != "hold":
+        args._loaded_actor = load_walk_policy(args)  # Validate before arming.
+    gc.collect()  # Expensive cyclic cleanup happens before any torque request.
+    with _defer_cyclic_gc():
+        async with Link(args.url) as link:
+            if args.mode == "dryrun":
+                return await run_dryrun(link, args)
+            try:
+                if args.mode == "hold":
+                    return await run_hold(link, args)
+                if args.mode == "walk":
+                    return await run_walk(link, args)
+                return await run_standup_then_walk(link, args)
+            finally:
+                # Also covers failures in reader/logger setup before the loop's try.
+                await disarm(link)
 
 
 def main() -> int:
     args = parse_args()
-    if args.mode != "dryrun" and not args.yes:
+    if args.mode not in ("dryrun", "command-test") and not args.yes:
         print(f"--mode {args.mode} moves the robot; pass --yes to confirm")
         return 2
     try:
