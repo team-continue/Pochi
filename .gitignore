@@ -63,3 +63,7 @@ pochi_hardware/stm/g431_test/
 
 # Catkin custom files
 CATKIN_IGNORE
+
+# Per-robot encoder zeros and generated TypeScript build state
+pochi_hardware/calibration/
+*.tsbuildinfo
