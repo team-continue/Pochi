@@ -132,3 +132,28 @@ def forward3d_jacobian(
     minus = np.array(forward3d(leg, *(angles - delta)))
     jac[:, i] = (plus - minus) / (2.0 * eps)
   return jac
+
+
+
+def forward3d_with_jacobian(leg: str, hip_roll: float, hip_pitch: float, knee: float):
+  """Base-frame foot position and its analytic Jacobian in one trigonometric pass.
+
+  Same canonical frame and offsets as forward3d. The finite-difference helper
+  remains available as an independent reference for this fast hardware path.
+  """
+  sin_p, cos_p = math.sin(hip_pitch), math.cos(hip_pitch)
+  sin_pk, cos_pk = math.sin(hip_pitch + knee), math.cos(hip_pitch + knee)
+  sin_r, cos_r = math.sin(hip_roll), math.cos(hip_roll)
+  x0 = -(L1 * sin_p + L2 * sin_pk)
+  z0 = -(L1 * cos_p + L2 * cos_pk)
+  y0 = FOOT_OFFSET_Y if leg in _LEFT_LEGS else -FOOT_OFFSET_Y
+  y = y0 * cos_r - z0 * sin_r
+  z = y0 * sin_r + z0 * cos_r
+  hip_x, hip_y = _hip_offset(leg)
+  dz_p, dz_k = -x0, L2 * sin_pk
+  jac = np.array([
+    [0.0, z0, -L2 * cos_pk],
+    [-z, -dz_p * sin_r, -dz_k * sin_r],
+    [y, dz_p * cos_r, dz_k * cos_r],
+  ])
+  return np.array([x0 + hip_x, y + hip_y, z]), jac
