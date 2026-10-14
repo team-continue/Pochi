@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "robostride.h"
+#include "receive_age.h"
 
 constexpr uint8_t CAN3_FIRST_MOTOR_ID = 0;
 constexpr size_t CAN3_MOTOR_COUNT = 12;
@@ -205,11 +206,18 @@ inline uint16_t requested_enable_mask(
   return mask;
 }
 
+inline uint32_t receive_age_us(size_t index, uint32_t now_us) {
+  // Pass by value so an interrupt cannot change the timestamp used by the
+  // correction clock read. The 32-bit timestamp load is atomic on Teensy 4.1.
+  const uint32_t received_us = last_rx_us[index];
+  return pochi::elapsed_receive_us(now_us, received_us, []() { return micros(); });
+}
+
 inline bool motors_connected(uint16_t mask, uint32_t now_us) {
   for (size_t i = 0; i < CAN3_MOTOR_COUNT; ++i) {
     if ((mask & static_cast<uint16_t>(1U << i)) != 0U &&
         (!initialized[i] || !encoder_valid[i] ||
-        static_cast<uint32_t>(now_us - last_rx_us[i]) > kConnectionTimeoutUs ||
+        receive_age_us(i, now_us) > kConnectionTimeoutUs ||
          motors[i].hasFault())) {
       return false;
     }
@@ -659,9 +667,9 @@ inline void can3_loop() {
   const size_t index = next_motor_index;
   next_motor_index = (next_motor_index + 1U) % CAN3_MOTOR_COUNT;
   const auto &command = commands[index];
+  const uint32_t receive_age = receive_age_us(index, now_us);
   const bool connected = encoder_valid[index] &&
-                         static_cast<uint32_t>(now_us - last_rx_us[index]) <=
-                             kConnectionTimeoutUs;
+                         receive_age <= kConnectionTimeoutUs;
   const bool position_in_range =
       encoder_position_rad[index] >= CAN3_MIN_POSITION_RAD[index] &&
       encoder_position_rad[index] <= CAN3_MAX_POSITION_RAD[index];
@@ -803,7 +811,7 @@ inline size_t can3_connected_count() {
   const uint32_t now_us = micros();
   for (size_t i = 0; i < CAN3_MOTOR_COUNT; ++i) {
     count += can3_detail::encoder_valid[i] &&
-                     static_cast<uint32_t>(now_us - can3_detail::last_rx_us[i]) <=
+                     can3_detail::receive_age_us(i, now_us) <=
                          can3_detail::kConnectionTimeoutUs
                  ? 1U
                  : 0U;
@@ -818,9 +826,9 @@ inline bool can3_get_telemetry(size_t index, Can3MotorTelemetry &telemetry) {
   }
 
   const uint32_t now_us = micros();
+  const uint32_t receive_age = receive_age_us(index, now_us);
   const bool connected = encoder_valid[index] &&
-                         static_cast<uint32_t>(now_us - last_rx_us[index]) <=
-                             kConnectionTimeoutUs;
+                         receive_age <= kConnectionTimeoutUs;
   const auto &motor = motors[index];
   const auto &command = commands[index];
   telemetry = {};
@@ -840,7 +848,7 @@ inline bool can3_get_telemetry(size_t index, Can3MotorTelemetry &telemetry) {
            ? CAN3_STATE_ENABLE_PENDING
            : 0U);
   telemetry.last_rx_age_us = encoder_valid[index]
-                                 ? static_cast<uint32_t>(now_us - last_rx_us[index])
+                                 ? receive_age
                                  : UINT32_MAX;
   if (encoder_valid[index]) {
     telemetry.position_rad = encoder_position_rad[index];
