@@ -1,24 +1,7 @@
 {
   "checked_at": "2026-11-15T14:03:03.755669+00:00",
-  "policy": "Prefer Basic; preserve electrical value, minimum voltage, package and specified semiconductor family. No PCB geometry changes.",
+  "policy": "Prefer Basic while preserving electrical value, minimum voltage and semiconductor function. Approved red 0603 LEDs D1/D4/D9; C1 and R15 enlarged to 0603 with local layout adjustment. User approved D10/D12 C41376401 and D11/D13 C19077535 Preferred Extended TVS; D7/D8 DDZ9699-7 retained. No layout changes for this TVS substitution.",
   "parts": {
-    "C318563": {
-      "manufacturer": "Samsung Electro-Mechanics",
-      "mpn": "CL05A475MO5NUNC",
-      "package": "0402",
-      "class": "Extended",
-      "plugin_catalog_class": "Extended",
-      "stock_snapshot": 582645,
-      "datasheet": "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2207071030_Samsung-Electro-Mechanics-CL05A475MO5NUNC_C318563.pdf",
-      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C318563",
-      "product_url": "https://jlcpcb.com/partdetail/C318563",
-      "attributes": {
-        "Voltage Rating": "16V",
-        "Tolerance": "±20%",
-        "Capacitance": "4.7uF",
-        "Temperature Coefficient": "X5R"
-      }
-    },
     "C1525": {
       "manufacturer": "Samsung Electro-Mechanics",
       "mpn": "CL05B104KO5NNNC",
@@ -123,64 +106,6 @@
         "Temperature Coefficient": "X7R"
       }
     },
-    "C89811": {
-      "manufacturer": "Foshan NationStar Optoelectronics",
-      "mpn": "NCD0603Y2",
-      "package": "0603",
-      "class": "Extended",
-      "plugin_catalog_class": "Preferred",
-      "stock_snapshot": 117442,
-      "datasheet": "https://www.lcsc.com/datasheet/lcsc_datasheet_2008201033_Foshan-NationStar-Optoelectronics-NCD0603Y2_C89811.pdf",
-      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C89811",
-      "product_url": "https://jlcpcb.com/partdetail/C89811",
-      "attributes": {
-        "Mounting Style": "-",
-        "Wavelength - Dominant": "586nm~595nm",
-        "Operating Temperature": "-30℃~+85℃",
-        "Half wave width": "15nm",
-        "Color Temperature": "-",
-        "ESD Withstand Voltage": "-",
-        "Test Current": "25mA",
-        "Viewing Angle": "130°",
-        "Lamp Holder Type": "1.6mm x 0.8mm square LED",
-        "Emitting Material": "-",
-        "Luminous Intensity": "220mcd",
-        "Power(Watts)": "65mW",
-        "Lumens": "-",
-        "Diode Configuration": "Discrete Diode",
-        "Illumination Color": "Yellow",
-        "Lens Color": "-",
-        "Peak Wavelength": "595nm",
-        "Voltage - Forward(Vf)": "1.6V~2.6V"
-      }
-    },
-    "C12624": {
-      "manufacturer": "Hubei KENTO Elec",
-      "mpn": "KT-0603G",
-      "package": "0603",
-      "class": "Extended",
-      "plugin_catalog_class": "Extended",
-      "stock_snapshot": 256791,
-      "datasheet": "https://www.lcsc.com/datasheet/lcsc_datasheet_1806151818_Hubei-KENTO-Elec-KT-0603G_C12624.pdf",
-      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C12624",
-      "product_url": "https://jlcpcb.com/partdetail/C12624",
-      "attributes": {
-        "Mounting Style": "-",
-        "Wavelength - Dominant": "513nm~528nm",
-        "Operating Temperature": "-40℃~+85℃",
-        "Color Temperature": "-",
-        "Test Current": "5mA",
-        "Viewing Angle": "120°",
-        "Lamp Holder Type": "1.6mm x 0.8mm square LED",
-        "Luminous Intensity": "430mcd",
-        "Power(Watts)": "100mW",
-        "Diode Configuration": "Discrete Diode",
-        "Illumination Color": "Emerald Green",
-        "Lens Color": "Water Clear",
-        "Peak Wavelength": "525nm",
-        "Voltage - Forward(Vf)": "3.1V"
-      }
-    },
     "C3720692": {
       "manufacturer": "Littelfuse",
       "mpn": "SMCJ43A",
@@ -224,56 +149,6 @@
         "Zener Voltage(Nom)": "12V",
         "Pd - Power Dissipation": "500mW",
         "Reverse Leakage Current (Ir)": "50nA"
-      }
-    },
-    "C1973855": {
-      "manufacturer": "STMicroelectronics",
-      "mpn": "SMAJ48A-TR",
-      "package": "SMA(DO-214AC)",
-      "class": "Extended",
-      "plugin_catalog_class": "Extended",
-      "stock_snapshot": 5275,
-      "datasheet": "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2304140030_STMicroelectronics-SMAJ48A-TR_C1973855.pdf",
-      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C1973855",
-      "product_url": "https://jlcpcb.com/partdetail/C1973855",
-      "attributes": {
-        "Operating Temperature": "-55℃~+150℃",
-        "Type": "TVS",
-        "Junction Capacitance": "-",
-        "Number of Channels": "Single-channel",
-        "Peak Pulse Power Dissipation (Ppp)": "400W",
-        "level of protection": "IEC 61000-4-2、IEC 61000-4-5",
-        "Clamping Voltage": "100V",
-        "Polarity": "Unidirectional",
-        "Voltage - Breakdown": "56.1V",
-        "Peak Pulse Current (Ipp)": "23A@8/20us",
-        "Reverse Stand-Off Voltage (Vrwm)": "48V",
-        "Reverse Leakage Current (Ir)": "1uA"
-      }
-    },
-    "C132950": {
-      "manufacturer": "STMicroelectronics",
-      "mpn": "SMAJ15A-TR",
-      "package": "SMA(DO-214AC)",
-      "class": "Extended",
-      "plugin_catalog_class": "Extended",
-      "stock_snapshot": 40,
-      "datasheet": "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_STMicroelectronics-SMAJ15A-TR_C132950.pdf",
-      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C132950",
-      "product_url": "https://jlcpcb.com/partdetail/C132950",
-      "attributes": {
-        "Operating Temperature": "-55℃~+150℃",
-        "Type": "TVS",
-        "Junction Capacitance": "-",
-        "Number of Channels": "Single-channel",
-        "Peak Pulse Power Dissipation (Ppp)": "400W",
-        "level of protection": "IEC 61000-4-2、IEC 61000-4-5",
-        "Clamping Voltage": "32.5V",
-        "Polarity": "Unidirectional",
-        "Peak Pulse Current (Ipp)": "71A@8/20us",
-        "Voltage - Breakdown": "17.6V",
-        "Reverse Stand-Off Voltage (Vrwm)": "15V",
-        "Reverse Leakage Current (Ir)": "200nA"
       }
     },
     "C1002": {
@@ -444,26 +319,6 @@
       "product_url": "https://jlcpcb.com/partdetail/C25079",
       "attributes": {
         "Resistance": "120Ω",
-        "Operating Temperature": "-55℃~+155℃",
-        "Power(Watts)": "62.5mW",
-        "Type": "Thick Film Resistor",
-        "Voltage-Supply(Max)": "50V",
-        "Tolerance": "±1%",
-        "Temperature Coefficient": "±100ppm/℃"
-      }
-    },
-    "C25918": {
-      "manufacturer": "UNI-ROYAL(Uniroyal Elec)",
-      "mpn": "0402WGF7501TCE",
-      "package": "0402",
-      "class": "Extended",
-      "plugin_catalog_class": "Preferred",
-      "stock_snapshot": 894125,
-      "datasheet": "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010045_UNI-ROYAL-Uniroyal-Elec-0402WGF7501TCE_C25918.pdf",
-      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C25918",
-      "product_url": "https://jlcpcb.com/partdetail/C25918",
-      "attributes": {
-        "Resistance": "7.5kΩ",
         "Operating Temperature": "-55℃~+155℃",
         "Power(Watts)": "62.5mW",
         "Type": "Thick Film Resistor",
@@ -760,10 +615,131 @@
         "Frequency Stability": "±20ppm",
         "Frequency": "16MHz"
       }
+    },
+    "C19666": {
+      "manufacturer": "Samsung Electro-Mechanics",
+      "mpn": "CL10A475KO8NNNC",
+      "package": "0603",
+      "class": "Basic",
+      "plugin_catalog_class": "Basic",
+      "stock_snapshot": 3452413,
+      "datasheet": "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL10A475KO8NNNC_C19666.pdf",
+      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C19666",
+      "product_url": "https://jlcpcb.com/partdetail/C19666",
+      "checked_at": "2026-11-15T14:22:53.975536+00:00",
+      "attributes": {
+        "Voltage Rating": "16V",
+        "Tolerance": "±10%",
+        "Capacitance": "4.7uF",
+        "Temperature Coefficient": "X5R"
+      }
+    },
+    "C23234": {
+      "manufacturer": "UNI-ROYAL(Uniroyal Elec)",
+      "mpn": "0603WAF7501T5E",
+      "package": "0603",
+      "class": "Basic",
+      "plugin_catalog_class": "Basic",
+      "stock_snapshot": 868520,
+      "datasheet": "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010100_UNI-ROYAL-Uniroyal-Elec-0603WAF7501T5E_C23234.pdf",
+      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C23234",
+      "product_url": "https://jlcpcb.com/partdetail/C23234",
+      "checked_at": "2026-11-15T14:22:53.975536+00:00",
+      "attributes": {
+        "Resistance": "7.5kΩ",
+        "Operating Temperature": "-55℃~+155℃",
+        "Power(Watts)": "100mW",
+        "Type": "Thick Film Resistor",
+        "Voltage-Supply(Max)": "75V",
+        "Tolerance": "±1%",
+        "Temperature Coefficient": "±100ppm/℃"
+      }
+    },
+    "C2286": {
+      "manufacturer": "Hubei KENTO Elec",
+      "mpn": "KT-0603R",
+      "package": "0603",
+      "class": "Basic",
+      "plugin_catalog_class": "Basic",
+      "stock_snapshot": 5773140,
+      "datasheet": "https://www.lcsc.com/datasheet/lcsc_datasheet_1810231112_Hubei-KENTO-Elec-KT-0603R_C2286.pdf",
+      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C2286",
+      "product_url": "https://jlcpcb.com/partdetail/C2286",
+      "checked_at": "2026-11-15T14:22:53.975536+00:00",
+      "attributes": {
+        "Mounting Style": "-",
+        "Wavelength - Dominant": "615nm~630nm",
+        "Operating Temperature": "-40℃~+85℃",
+        "Color Temperature": "-",
+        "Test Current": "20mA",
+        "Viewing Angle": "120°",
+        "Lamp Holder Type": "1.6mm x 0.8mm square LED",
+        "Luminous Intensity": "300mcd",
+        "Power(Watts)": "40mW",
+        "Diode Configuration": "Discrete Diode",
+        "Illumination Color": "Red",
+        "Lens Color": "Water Clear",
+        "Peak Wavelength": "645nm",
+        "Voltage - Forward(Vf)": "1.8V~2.4V"
+      }
+    },
+    "C19077535": {
+      "manufacturer": "hongjiacheng",
+      "mpn": "SMAJ15A",
+      "package": "DO-214AC(SMA)",
+      "class": "Extended",
+      "plugin_catalog_class": "Preferred",
+      "stock_snapshot": 74059,
+      "datasheet": "https://www.lcsc.com/datasheet/lcsc_datasheet_2411041728_hongjiacheng-SMAJ15A_C19077535.pdf",
+      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C19077535",
+      "product_url": "https://jlcpcb.com/partdetail/C19077535",
+      "checked_at": "2026-11-15T14:33:57.057073+00:00",
+      "attributes": {
+        "Operating Temperature": "-55℃~+150℃",
+        "Type": "TVS",
+        "Junction Capacitance": "-",
+        "Peak Pulse Power Dissipation (Ppp)": "400W@10/1000us",
+        "Number of Channels": "Single-channel",
+        "level of protection": "IEC 61000-4-2",
+        "Clamping Voltage": "24.4V",
+        "Polarity": "Unidirectional",
+        "Peak Pulse Current (Ipp)": "16.4A@10/1000us",
+        "Voltage - Breakdown": "18.5V",
+        "Reverse Stand-Off Voltage (Vrwm)": "15V",
+        "Reverse Leakage Current (Ir)": "1uA"
+      },
+      "substitution_note": "User-approved SMA unidirectional TVS substitution. 10/1000us clamping ratings match ST parts; breakdown tolerance and leakage differ. 8/20us clamping equivalence is not specified. Validate actual transient behaviour before production release. Preferred status from plugin catalogue; confirm fee exemption at checkout."
+    },
+    "C41376401": {
+      "manufacturer": "hongjiacheng",
+      "mpn": "SMAJ48A",
+      "package": "DO-214AC(SMA)",
+      "class": "Extended",
+      "plugin_catalog_class": "Preferred",
+      "stock_snapshot": 19365,
+      "datasheet": "https://www.lcsc.com/datasheet/lcsc_datasheet_2411041728_hongjiacheng-SMAJ48A_C41376401.pdf",
+      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C41376401",
+      "product_url": "https://jlcpcb.com/partdetail/C41376401",
+      "checked_at": "2026-11-15T14:33:57.057073+00:00",
+      "attributes": {
+        "Operating Temperature": "-55℃~+150℃",
+        "Type": "TVS",
+        "Junction Capacitance": "-",
+        "Number of Channels": "Single-channel",
+        "Peak Pulse Power Dissipation (Ppp)": "400W",
+        "level of protection": "IEC 61000-4-2",
+        "Clamping Voltage": "77.4V",
+        "Polarity": "Unidirectional",
+        "Peak Pulse Current (Ipp)": "5.2A@10/1000us",
+        "Voltage - Breakdown": "58.9V",
+        "Reverse Stand-Off Voltage (Vrwm)": "48V",
+        "Reverse Leakage Current (Ir)": "1uA"
+      },
+      "substitution_note": "User-approved SMA unidirectional TVS substitution. 10/1000us clamping ratings match ST parts; breakdown tolerance and leakage differ. 8/20us clamping equivalence is not specified. Validate actual transient behaviour before production release. Preferred status from plugin catalogue; confirm fee exemption at checkout."
     }
   },
   "assignments": {
-    "C1": "C318563",
+    "C1": "C19666",
     "C2": "C1525",
     "C3": "C1525",
     "C5": "C1525",
@@ -788,17 +764,17 @@
     "C13": "C7183",
     "C23": "C76695",
     "C24": "C76695",
-    "D1": "C89811",
-    "D4": "C12624",
-    "D9": "C12624",
+    "D1": "C2286",
+    "D4": "C2286",
+    "D9": "C2286",
     "D5": "C3720692",
     "D6": "C3720692",
     "D7": "C460860",
     "D8": "C460860",
-    "D10": "C1973855",
-    "D12": "C1973855",
-    "D11": "C132950",
-    "D13": "C132950",
+    "D10": "C41376401",
+    "D12": "C41376401",
+    "D11": "C19077535",
+    "D13": "C19077535",
     "L1": "C1002",
     "Q1": "C8545",
     "Q2": "C8543",
@@ -821,7 +797,7 @@
     "R12": "C25079",
     "R13": "C25079",
     "R14": "C25079",
-    "R15": "C25918",
+    "R15": "C23234",
     "R16": "C25765",
     "R19": "C25879",
     "R20": "C25879",
@@ -879,6 +855,8 @@
     "R9/R12/R13/R14: 120 ohm 0402 at 62.5mW. Confirm actual differential voltage/duty/temperature before manufacture; continuous voltage above 2.74V exceeds nominal power.",
     "1oz copper is not qualified for 40A continuous operation. Protection/inrush/regenerative energy and thermal tests remain required.",
     "Through-hole connectors and ICM45686 module are listed for manual assembly; no bare ICM45686 IC substitution.",
-    "Panel breakaway tabs and manufacturing support rails require JLCPCB process review; no order has been placed."
-  ]
+    "Panel breakaway tabs and manufacturing support rails require JLCPCB process review; no order has been placed.",
+    "D10-D13 hongjiacheng SMAJ48A/SMAJ15A: validate short-pulse transient clamping and temperature behaviour; no specified 8/20us equivalence to the previous ST parts. Confirm Preferred fee exemption in Economic PCBA checkout."
+  ],
+  "updated_at": "2026-11-15T14:33:57.057073+00:00"
 }

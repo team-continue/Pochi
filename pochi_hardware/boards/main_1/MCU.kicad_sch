@@ -15470,7 +15470,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
 			(at 15.24 111.76 0)
 			(hide yes)
 			(show_name no)
@@ -15481,7 +15481,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2207071030_Samsung-Electro-Mechanics-CL05A475MO5NUNC_C318563.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL10A475KO8NNNC_C19666.pdf"
 			(at 15.24 111.76 0)
 			(hide yes)
 			(show_name no)
@@ -15518,11 +15518,11 @@
 			)
 		)
 
-		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 15.24 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 15.24 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "LCSC" "C318563" (at 15.24 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C19666" (at 15.24 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "MPN" "CL05A475MO5NUNC" (at 15.24 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "CL10A475KO8NNNC" (at 15.24 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
 		(property "Manufacturer" "Samsung Electro-Mechanics" (at 15.24 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
 )
@@ -19445,7 +19445,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "Yello"
+		(property "Value" "Red"
 			(at 101.6 180.2764 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19467,7 +19467,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2008201033_Foshan-NationStar-Optoelectronics-NCD0603Y2_C89811.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_1810231112_Hubei-KENTO-Elec-KT-0603R_C2286.pdf"
 			(at 99.06 179.07 90)
 			(hide yes)
 			(show_name no)
@@ -19515,13 +19515,13 @@
 			)
 		)
 
-		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 99.06 179.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 99.06 179.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "LCSC" "C89811" (at 99.06 179.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C2286" (at 99.06 179.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "MPN" "NCD0603Y2" (at 99.06 179.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "KT-0603R" (at 99.06 179.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "Manufacturer" "Foshan NationStar Optoelectronics" (at 99.06 179.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Manufacturer" "Hubei KENTO Elec" (at 99.06 179.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
 )
 	(symbol
 		(lib_id "Device:C_Small")
@@ -20301,7 +20301,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "Green"
+		(property "Value" "Red"
 			(at 316.23 115.5064 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20323,7 +20323,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_1806151818_Hubei-KENTO-Elec-KT-0603G_C12624.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_1810231112_Hubei-KENTO-Elec-KT-0603R_C2286.pdf"
 			(at 313.69 114.3 90)
 			(hide yes)
 			(show_name no)
@@ -20371,11 +20371,11 @@
 			)
 		)
 
-		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 313.69 114.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 313.69 114.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "LCSC" "C12624" (at 313.69 114.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C2286" (at 313.69 114.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "MPN" "KT-0603G" (at 313.69 114.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "KT-0603R" (at 313.69 114.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
 		(property "Manufacturer" "Hubei KENTO Elec" (at 313.69 114.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
 )
@@ -23849,7 +23849,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
 			(at 245.11 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -23860,7 +23860,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010045_UNI-ROYAL-Uniroyal-Elec-0402WGF7501TCE_C25918.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010100_UNI-ROYAL-Uniroyal-Elec-0603WAF7501T5E_C23234.pdf"
 			(at 245.11 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -23897,11 +23897,11 @@
 			)
 		)
 
-		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 245.11 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 245.11 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "LCSC" "C25918" (at 245.11 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C23234" (at 245.11 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "MPN" "0402WGF7501TCE" (at 245.11 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "0603WAF7501T5E" (at 245.11 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
 		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 245.11 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
 )
