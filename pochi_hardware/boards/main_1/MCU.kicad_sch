@@ -5,6 +5,184 @@
 	(uuid "49c64ba0-ea29-483d-862f-55997a8ead20")
 	(paper "A4")
 	(lib_symbols
+		(symbol "Device:C_Polarized_Small"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0.254)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "C"
+				(at 0.254 1.778 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(justify left)
+				)
+			)
+			(property "Value" "C_Polarized_Small"
+				(at 0.254 -2.032 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(justify left)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Polarized capacitor, small symbol"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "cap capacitor"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "CP_*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "C_Polarized_Small_0_1"
+				(rectangle
+					(start -1.524 0.6858)
+					(end 1.524 0.3048)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.524 -0.3048)
+					(end 1.524 -0.6858)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type outline)
+					)
+				)
+				(polyline
+					(pts
+						(xy -1.27 1.524) (xy -0.762 1.524)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -1.016 1.27) (xy -1.016 1.778)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "C_Polarized_Small_1_1"
+				(pin passive line
+					(at 0 2.54 270)
+					(length 1.8542)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 0 -2.54 90)
+					(length 1.8542)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "+3V3_2"
 			(power global)
 			(pin_names
@@ -3985,7 +4163,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Interface_UART:MAX485E"
+		(symbol "Pochi_Interface:SP485E"
 			(exclude_from_sim no)
 			(in_bom yes)
 			(on_board yes)
@@ -4001,7 +4179,7 @@
 					)
 				)
 			)
-			(property "Value" "MAX485E"
+			(property "Value" "SP485E"
 				(at 1.905 13.97 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -4023,7 +4201,7 @@
 					)
 				)
 			)
-			(property "Datasheet" "https://datasheets.maximintegrated.com/en/ds/MAX1487E-MAX491E.pdf"
+			(property "Datasheet" "https://www.maxlinear.com/ds/sp481e_sp485e.pdf"
 				(at 0 1.27 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -4034,7 +4212,7 @@
 					)
 				)
 			)
-			(property "Description" "Half duplex RS-485/RS-422, 2.5 Mbps, ±15kV electro-static discharge (ESD) protection, no slew-rate, no low-power shutdown, with receiver/driver enable, 32 receiver drive capability, DIP-8 and SOIC-8"
+			(property "Description" "5 V half-duplex RS-485 transceiver, enhanced ESD, 10 Mbps, SOIC-8"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -4045,7 +4223,7 @@
 					)
 				)
 			)
-			(property "ki_keywords" "transceiver"
+			(property "ki_keywords" "MaxLinear SP485E RS485 transceiver"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -4056,7 +4234,7 @@
 					)
 				)
 			)
-			(property "ki_fp_filters" "DIP*W7.62mm* SOIC*3.9x4.9mm*P1.27mm*"
+			(property "ki_fp_filters" "SOIC*3.9x4.9mm*P1.27mm*"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -4067,7 +4245,7 @@
 					)
 				)
 			)
-			(symbol "MAX485E_0_1"
+			(symbol "SP485E_0_1"
 				(rectangle
 					(start -7.62 12.7)
 					(end 7.62 -12.7)
@@ -4234,7 +4412,7 @@
 					)
 				)
 			)
-			(symbol "MAX485E_1_1"
+			(symbol "SP485E_1_1"
 				(circle
 					(center -0.762 2.54)
 					(radius 0.508)
@@ -4871,7 +5049,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Isolator:ADuM1411"
+		(symbol "Pochi_Interface:ISO7741DBQR"
 			(pin_names
 				(offset 1.016)
 			)
@@ -4890,7 +5068,7 @@
 					)
 				)
 			)
-			(property "Value" "ADuM1411"
+			(property "Value" "ISO7741DBQR"
 				(at 0 16.51 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -4900,7 +5078,7 @@
 					)
 				)
 			)
-			(property "Footprint" "Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm"
+			(property "Footprint" "Package_SO:SSOP-16_3.9x4.9mm_P0.635mm"
 				(at 0 -17.78 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -4911,7 +5089,7 @@
 					)
 				)
 			)
-			(property "Datasheet" "https://www.analog.com/media/en/technical-documentation/data-sheets/ADUM1410_1411_1412.pdf"
+			(property "Datasheet" "https://www.ti.com/lit/ds/symlink/iso7741.pdf"
 				(at -20.32 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -4922,7 +5100,7 @@
 					)
 				)
 			)
-			(property "Description" "Quad Channel Digital Isolator,10Mbps,SO-16"
+			(property "Description" "100 Mbps quad digital isolator, 3 forward / 1 reverse, default HIGH, EN1/EN2 high or open enables outputs, DBQ-16"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -4933,7 +5111,7 @@
 					)
 				)
 			)
-			(property "ki_keywords" "Digital Isolator"
+			(property "ki_keywords" "digital isolator TI 3/1 default-high"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -4944,7 +5122,7 @@
 					)
 				)
 			)
-			(property "ki_fp_filters" "SOIC*7.5x10.3mm*P1.27mm*"
+			(property "ki_fp_filters" "SSOP*3.9x4.9mm*P0.635mm*"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -4955,1254 +5133,15 @@
 					)
 				)
 			)
-			(symbol "ADuM1411_0_0"
-				(polyline
-					(pts
-						(xy -6.985 7.62) (xy -7.62 7.62)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -6.985 5.08) (xy -7.62 5.08)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -6.985 2.54) (xy -7.62 2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -6.985 0) (xy -7.62 0)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -4.445 -1.27) (xy -4.445 -0.635)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -4.445 -1.27) (xy -4.445 -5.08) (xy -5.715 -5.08)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.905 7.62) (xy -1.27 7.62)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.905 5.08) (xy -1.27 5.08)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.905 2.54) (xy -1.27 2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.905 0.635)
-					(end -6.985 -0.635)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.905 0) (xy -1.27 0)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 8.636)
-					(end 1.27 6.604)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.27 8.382) (xy -0.508 8.382)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.27 6.858) (xy -0.508 6.858)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 6.096)
-					(end 1.27 4.064)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.27 5.842) (xy -0.508 5.842)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.27 4.318) (xy -0.508 4.318)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 3.556)
-					(end 1.27 1.524)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.27 3.302) (xy -0.508 3.302)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.27 1.778) (xy -0.508 1.778)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.27 1.016)
-					(end 1.27 -1.016)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.27 0.762) (xy -0.508 0.762)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -1.27 -0.762) (xy -0.508 -0.762)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 15.24) (xy -0.635 14.605)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 12.7) (xy -0.635 13.97)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 10.795) (xy -0.635 12.065)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 8.89) (xy -0.635 10.16)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 -1.27) (xy -0.635 -2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 -3.175) (xy -0.635 -4.445)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 -5.08) (xy -0.635 -6.35)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 -6.985) (xy -0.635 -8.255)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 -8.89) (xy -0.635 -10.16)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 -10.795) (xy -0.635 -12.065)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -0.508 8.382)
-					(mid -0.2551 8.128)
-					(end -0.508 7.874)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -0.508 7.874)
-					(mid -0.2551 7.62)
-					(end -0.508 7.366)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -0.508 7.366)
-					(mid -0.2551 7.112)
-					(end -0.508 6.858)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -0.508 5.842)
-					(mid -0.2551 5.588)
-					(end -0.508 5.334)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -0.508 5.334)
-					(mid -0.2551 5.08)
-					(end -0.508 4.826)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -0.508 4.826)
-					(mid -0.2551 4.572)
-					(end -0.508 4.318)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -0.508 3.302)
-					(mid -0.2551 3.048)
-					(end -0.508 2.794)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -0.508 2.794)
-					(mid -0.2551 2.54)
-					(end -0.508 2.286)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -0.508 2.286)
-					(mid -0.2551 2.032)
-					(end -0.508 1.778)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -0.508 0.762)
-					(mid -0.2551 0.508)
-					(end -0.508 0.254)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -0.508 0.254)
-					(mid -0.2551 0)
-					(end -0.508 -0.254)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start -0.508 -0.254)
-					(mid -0.2551 -0.508)
-					(end -0.508 -0.762)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start 0.508 7.874)
-					(mid 0.255 8.128)
-					(end 0.508 8.382)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start 0.508 7.366)
-					(mid 0.255 7.62)
-					(end 0.508 7.874)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start 0.508 6.858)
-					(mid 0.255 7.112)
-					(end 0.508 7.366)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start 0.508 5.334)
-					(mid 0.255 5.588)
-					(end 0.508 5.842)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start 0.508 4.826)
-					(mid 0.255 5.08)
-					(end 0.508 5.334)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start 0.508 4.318)
-					(mid 0.255 4.572)
-					(end 0.508 4.826)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start 0.508 2.794)
-					(mid 0.255 3.048)
-					(end 0.508 3.302)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start 0.508 2.286)
-					(mid 0.255 2.54)
-					(end 0.508 2.794)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start 0.508 1.778)
-					(mid 0.255 2.032)
-					(end 0.508 2.286)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start 0.508 0.254)
-					(mid 0.255 0.508)
-					(end 0.508 0.762)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start 0.508 -0.254)
-					(mid 0.255 0)
-					(end 0.508 0.254)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(arc
-					(start 0.508 -0.762)
-					(mid 0.255 -0.508)
-					(end 0.508 -0.254)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 14.605) (xy 0.635 15.24)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 13.97) (xy 0.635 12.7)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 12.065) (xy 0.635 10.795)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 8.89) (xy 0.635 10.16)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 -1.27) (xy 0.635 -2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 -3.175) (xy 0.635 -4.445)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 -5.08) (xy 0.635 -6.35)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 -6.985) (xy 0.635 -8.255)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 -8.89) (xy 0.635 -10.16)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 -10.795) (xy 0.635 -12.065)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 8.382) (xy 0.508 8.382)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 6.858) (xy 0.508 6.858)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 5.842) (xy 0.508 5.842)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 4.318) (xy 0.508 4.318)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 3.302) (xy 0.508 3.302)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 1.778) (xy 0.508 1.778)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 0.762) (xy 0.508 0.762)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.27 -0.762) (xy 0.508 -0.762)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start 1.905 8.255)
-					(end 6.985 6.985)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.905 7.62) (xy 1.27 7.62)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start 1.905 5.715)
-					(end 6.985 4.445)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.905 5.08) (xy 1.27 5.08)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start 1.905 3.175)
-					(end 6.985 1.905)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.905 2.54) (xy 1.27 2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start 1.905 0.635)
-					(end 6.985 -0.635)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 1.905 0) (xy 1.27 0)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 4.445 5.715) (xy 4.445 6.985)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 4.445 3.175) (xy 4.445 4.445)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 4.445 0.635) (xy 4.445 1.905)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 5.715 -5.08) (xy 4.445 -5.08) (xy 4.445 -0.635)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 6.985 7.62) (xy 7.62 7.62)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 6.985 5.08) (xy 7.62 5.08)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 6.985 2.54) (xy 7.62 2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 6.985 0) (xy 7.62 0)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(text "ENCODE"
-					(at -4.445 7.62 0)
-					(effects
-						(font
-							(size 0.635 0.635)
-						)
-					)
-				)
-				(text "ENCODE"
-					(at -4.445 5.08 0)
-					(effects
-						(font
-							(size 0.635 0.635)
-						)
-					)
-				)
-				(text "ENCODE"
-					(at -4.445 2.54 0)
-					(effects
-						(font
-							(size 0.635 0.635)
-						)
-					)
-				)
-				(text "DECODE"
-					(at -4.445 0 0)
-					(effects
-						(font
-							(size 0.635 0.635)
-						)
-					)
-				)
-				(text "DECODE"
-					(at 4.445 7.62 0)
-					(effects
-						(font
-							(size 0.635 0.635)
-						)
-					)
-				)
-				(text "DECODE"
-					(at 4.445 5.08 0)
-					(effects
-						(font
-							(size 0.635 0.635)
-						)
-					)
-				)
-				(text "DECODE"
-					(at 4.445 2.54 0)
-					(effects
-						(font
-							(size 0.635 0.635)
-						)
-					)
-				)
-				(text "ENCODE"
-					(at 4.445 0 0)
-					(effects
-						(font
-							(size 0.635 0.635)
-						)
-					)
-				)
-			)
-			(symbol "ADuM1411_0_1"
-				(rectangle
-					(start -12.7 15.24)
-					(end 12.7 -15.24)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type background)
-					)
-				)
-				(rectangle
-					(start -1.905 8.255)
-					(end -6.985 6.985)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.905 5.715)
-					(end -6.985 4.445)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -1.905 3.175)
-					(end -6.985 1.905)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 -12.7) (xy -0.635 -13.97)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -0.635 -14.605) (xy -0.635 -15.24)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 -12.7) (xy 0.635 -13.97)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.635 -14.605) (xy 0.635 -15.24)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-			)
-			(symbol "ADuM1411_1_1"
+
+			(symbol "ISO7741DBQR_0_1"
+                (rectangle (start -12.7 15.24) (end 12.7 -15.24) (stroke (width 0.254) (type default)) (fill (type background)))
+                (polyline (pts (xy 0 15.24) (xy 0 -15.24)) (stroke (width 0.254) (type dash)) (fill (type none))))
+			(symbol "ISO7741DBQR_1_1"
 				(pin power_in line
 					(at -15.24 12.7 0)
 					(length 2.54)
-					(name "VDD1"
+					(name "VCC1"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6238,7 +5177,7 @@
 				(pin input line
 					(at -15.24 7.62 0)
 					(length 2.54)
-					(name "VIA"
+					(name "INA"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6256,7 +5195,7 @@
 				(pin input line
 					(at -15.24 5.08 0)
 					(length 2.54)
-					(name "VIB"
+					(name "INB"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6274,7 +5213,7 @@
 				(pin input line
 					(at -15.24 2.54 0)
 					(length 2.54)
-					(name "VIC"
+					(name "INC"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6292,7 +5231,7 @@
 				(pin output line
 					(at -15.24 0 0)
 					(length 2.54)
-					(name "VOD"
+					(name "OUTD"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6310,7 +5249,7 @@
 				(pin input line
 					(at -15.24 -5.08 0)
 					(length 2.54)
-					(name "CTRL1"
+					(name "EN1"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6364,7 +5303,7 @@
 				(pin input line
 					(at 15.24 -5.08 180)
 					(length 2.54)
-					(name "CTRL2"
+					(name "EN2"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6382,7 +5321,7 @@
 				(pin input line
 					(at 15.24 0 180)
 					(length 2.54)
-					(name "VID"
+					(name "IND"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6400,7 +5339,7 @@
 				(pin output line
 					(at 15.24 2.54 180)
 					(length 2.54)
-					(name "VOC"
+					(name "OUTC"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6418,7 +5357,7 @@
 				(pin output line
 					(at 15.24 5.08 180)
 					(length 2.54)
-					(name "VOB"
+					(name "OUTB"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6436,7 +5375,7 @@
 				(pin output line
 					(at 15.24 7.62 180)
 					(length 2.54)
-					(name "VOA"
+					(name "OUTA"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -6472,7 +5411,7 @@
 				(pin power_in line
 					(at 15.24 12.7 180)
 					(length 2.54)
-					(name "VDD2"
+					(name "VCC2"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -8852,7 +7791,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Regulator_Linear:AMS1117"
+		(symbol "Regulator_Linear:AMS1117-3.3"
 			(exclude_from_sim no)
 			(in_bom yes)
 			(on_board yes)
@@ -8868,7 +7807,7 @@
 					)
 				)
 			)
-			(property "Value" "AMS1117"
+			(property "Value" "AMS1117-3.3"
 				(at 0 3.175 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -8901,7 +7840,7 @@
 					)
 				)
 			)
-			(property "Description" "1A Low Dropout regulator, positive, adjustable output, SOT-223"
+			(property "Description" "1A Low Dropout regulator, positive, 3.3V fixed output, SOT-223"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -8912,7 +7851,7 @@
 					)
 				)
 			)
-			(property "ki_keywords" "linear regulator ldo adjustable positive"
+			(property "ki_keywords" "linear regulator ldo fixed positive"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -8934,7 +7873,7 @@
 					)
 				)
 			)
-			(symbol "AMS1117_0_1"
+			(symbol "AMS1117-3.3_0_1"
 				(rectangle
 					(start -5.08 -5.08)
 					(end 5.08 1.905)
@@ -8947,11 +7886,11 @@
 					)
 				)
 			)
-			(symbol "AMS1117_1_1"
-				(pin input line
+			(symbol "AMS1117-3.3_1_1"
+				(pin power_in line
 					(at 0 -7.62 90)
 					(length 2.54)
-					(name "ADJ"
+					(name "GND"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -10652,18 +9591,7 @@
 			(embedded_fonts no)
 		)
 	)
-	(rectangle
-		(start 116.84 17.78)
-		(end 152.4 40.64)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(fill
-			(type none)
-		)
-		(uuid "10c77570-5dd2-4838-8b57-574949bdbbcc")
-	)
+
 	(rectangle
 		(start 43.18 17.78)
 		(end 101.6 63.5)
@@ -10913,7 +9841,7 @@
 		)
 		(uuid "ca230968-c050-49ab-98e3-f1e683397b3f")
 	)
-	(text "Input"
+	(text "Orin: use carrier DC jack\n19V feed-through removed"
 		(exclude_from_sim no)
 		(at 118.872 16.51 0)
 		(effects
@@ -12056,16 +10984,7 @@
 		)
 		(uuid "6566f677-d9e5-4dad-a45e-dde3d9c30c28")
 	)
-	(wire
-		(pts
-			(xy 213.36 172.72) (xy 213.36 168.91)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "6b41d026-f2cc-499d-9c9d-ca9e4ce153dd")
-	)
+
 	(wire
 		(pts
 			(xy 142.24 68.58) (xy 142.24 71.12)
@@ -12436,16 +11355,7 @@
 		)
 		(uuid "a69ffb4a-3167-4c82-bc0b-23cc3421329f")
 	)
-	(wire
-		(pts
-			(xy 60.96 115.57) (xy 60.96 121.92)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "a86411eb-3b9c-4331-90eb-03a5967105f0")
-	)
+
 	(wire
 		(pts
 			(xy 288.29 50.8) (xy 288.29 52.07)
@@ -12876,16 +11786,7 @@
 		)
 		(uuid "00328d2b-1ca4-482e-844a-1db8e51ce547")
 	)
-	(label "19V"
-		(at 22.86 22.86 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "01116897-f15e-4793-9bf5-d21de0359959")
-	)
+
 	(label "CAN2_TX"
 		(at 187.96 54.61 180)
 		(effects
@@ -13056,7 +11957,7 @@
 		)
 		(uuid "1e1478a2-54d5-4fdc-ac9a-1ecb2e148322")
 	)
-	(label "TTL_RX_IN"
+	(label "TTL_RX"
 		(at 180.34 107.95 180)
 		(effects
 			(font
@@ -13066,7 +11967,7 @@
 		)
 		(uuid "2288cda9-30c9-40a7-9b6a-66860ada4ef4")
 	)
-	(label "TTL_TX_IN"
+	(label "TTL_TX"
 		(at 180.34 105.41 180)
 		(effects
 			(font
@@ -13306,16 +12207,7 @@
 		)
 		(uuid "5ac2432e-b590-4eb6-9e70-b6673624d42e")
 	)
-	(label "19V"
-		(at 135.89 21.59 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "5b53db4d-94c0-403a-ab3f-a1fd58a7bb8c")
-	)
+
 	(label "SPI_Slave_NSS"
 		(at 96.52 132.08 0)
 		(effects
@@ -13406,16 +12298,7 @@
 		)
 		(uuid "8fd9dace-ee65-4d88-95b2-1946e449dad8")
 	)
-	(label "19V"
-		(at 213.36 168.91 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "94ee9cdf-6105-420f-a238-f0f995526207")
-	)
+
 	(label "CAN2_L"
 		(at 208.28 55.88 0)
 		(effects
@@ -13636,16 +12519,7 @@
 		)
 		(uuid "d12fa9c9-ce85-436c-bfe7-13292f73ae4d")
 	)
-	(label "19V"
-		(at 125.73 26.67 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "d1507f19-435c-445c-97ec-4a993b72bbc4")
-	)
+
 	(label "CAN1_H"
 		(at 208.28 29.21 0)
 		(effects
@@ -14128,7 +13002,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.icbase.com/pdf/SPX/SPX00480106.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_MaxLinear-SP3485EN-L-TR_C8963.pdf"
 			(at 73.66 40.64 0)
 			(hide yes)
 			(show_name no)
@@ -14182,7 +13056,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 73.66 40.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C8963" (at 73.66 40.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "SP3485EN-L/TR" (at 73.66 40.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "MaxLinear" (at 73.66 40.64 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_name "R_Small_5")
 		(lib_id "Device:R_Small")
@@ -14226,7 +13108,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010216_UNI-ROYAL-Uniroyal-Elec-0402WGF1001TCE_C11702.pdf"
 			(at -13.97 62.23 0)
 			(hide yes)
 			(show_name no)
@@ -14262,7 +13144,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at -13.97 62.23 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C11702" (at -13.97 62.23 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF1001TCE" (at -13.97 62.23 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at -13.97 62.23 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Device:C_Small")
 		(at 177.8 30.48 0)
@@ -14308,7 +13198,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 177.8 30.48 0)
 			(hide yes)
 			(show_name no)
@@ -14344,7 +13234,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 177.8 30.48 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 177.8 30.48 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 177.8 30.48 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 177.8 30.48 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Device:C_Small")
 		(at 30.48 151.13 0)
@@ -14389,7 +13287,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05C100JB5NNNC_C32949.pdf"
 			(at 30.48 151.13 0)
 			(hide yes)
 			(show_name no)
@@ -14425,7 +13323,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 30.48 151.13 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C32949" (at 30.48 151.13 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05C100JB5NNNC" (at 30.48 151.13 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 30.48 151.13 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:GNDD")
 		(at 231.14 172.72 0)
@@ -14550,7 +13456,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010100_UNI-ROYAL-Uniroyal-Elec-0402WGF1003TCE_C25741.pdf"
 			(at 21.59 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -14586,9 +13492,17 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 21.59 41.91 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25741" (at 21.59 41.91 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF1003TCE" (at 21.59 41.91 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 21.59 41.91 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
-		(lib_id "power:GND")
+		(lib_id "power:GNDD")
 		(at 256.54 96.52 270)
 		(unit 1)
 		(body_style 1)
@@ -14610,7 +13524,7 @@
 				)
 			)
 		)
-		(property "Value" "GND"
+		(property "Value" "GNDD"
 			(at 252.73 96.5199 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14790,7 +13704,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 67.31 111.76 0)
 			(hide yes)
 			(show_name no)
@@ -14826,7 +13740,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 67.31 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 67.31 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 67.31 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 67.31 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Device:C_Small")
 		(at 226.06 74.93 0)
@@ -14871,7 +13793,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 226.06 74.93 0)
 			(hide yes)
 			(show_name no)
@@ -14907,7 +13829,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 226.06 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 226.06 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 226.06 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 226.06 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_name "PWR_FLAG_1")
 		(lib_id "power:PWR_FLAG")
@@ -15067,7 +13997,7 @@
 	)
 	(symbol
 		(lib_id "Device:C_Small")
-		(at 27.94 111.76 0)
+		(at 27.94 125.7300 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -15078,7 +14008,7 @@
 		(fields_autoplaced yes)
 		(uuid "1a76d19f-6f98-4888-83bd-f10060a216e7")
 		(property "Reference" "C2"
-			(at 30.48 110.4962 0)
+			(at 30.48 124.4662 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -15089,7 +14019,7 @@
 			)
 		)
 		(property "Value" "100n/16V"
-			(at 30.48 113.0362 0)
+			(at 30.48 127.0062 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -15100,7 +14030,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
-			(at 27.94 111.76 0)
+			(at 27.94 125.7300 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15110,8 +14040,8 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
-			(at 27.94 111.76 0)
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
+			(at 27.94 125.7300 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15122,7 +14052,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 27.94 111.76 0)
+			(at 27.94 125.7300 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15146,7 +14076,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 27.94 125.7300 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 27.94 125.7300 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 27.94 125.7300 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 27.94 125.7300 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Device:C_Small")
 		(at 88.9 110.49 0)
@@ -15191,7 +14129,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 88.9 110.49 0)
 			(hide yes)
 			(show_name no)
@@ -15227,9 +14165,17 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 88.9 110.49 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 88.9 110.49 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 88.9 110.49 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 88.9 110.49 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
-		(lib_id "Device:C_Small")
+		(lib_id "Device:C_Polarized_Small")
 		(at 142.24 66.04 0)
 		(unit 1)
 		(body_style 1)
@@ -15250,7 +14196,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "1u/0402/6.3V"
+		(property "Value" "22u/10V Tantalum"
 			(at 137.16 69.342 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15261,7 +14207,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "Capacitor_Tantalum_SMD:CP_EIA-3216-18_Kemet-A"
 			(at 142.24 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -15272,7 +14218,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "--"
 			(at 142.24 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -15283,7 +14229,7 @@
 				)
 			)
 		)
-		(property "Description" "Unpolarized capacitor, small symbol"
+		(property "Description" "Polarized capacitor, small symbol"
 			(at 142.24 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -15293,6 +14239,26 @@
 					(size 1.27 1.27)
 				)
 			)
+		)
+		(property "Manufacturer" "KYOCERA AVX"
+			(at 142.24 66.04 0)
+			(hide yes)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "MPN" "TAJA226M010RNJ"
+			(at 142.24 66.04 0)
+			(hide yes)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "LCSC" "C7183"
+			(at 142.24 66.04 0)
+			(hide yes)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)"
+			(at 142.24 66.04 0)
+			(hide yes)
+			(effects (font (size 1.27 1.27)))
 		)
 		(pin "2"
 			(uuid "7e3ffdd5-1420-47a8-96f6-b7a81f1963d7")
@@ -15432,7 +14398,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 52.07 44.45 0)
 			(hide yes)
 			(show_name no)
@@ -15468,7 +14434,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 52.07 44.45 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 52.07 44.45 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 52.07 44.45 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 52.07 44.45 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:+5VP")
 		(at 226.06 49.53 0)
@@ -15671,7 +14645,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 228.6 97.79 0)
 			(hide yes)
 			(show_name no)
@@ -15707,7 +14681,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 228.6 97.79 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 228.6 97.79 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 228.6 97.79 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 228.6 97.79 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:GND")
 		(at -7.62 74.93 270)
@@ -15990,7 +14972,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF1200TCE_C25079.pdf"
 			(at 217.17 53.34 0)
 			(hide yes)
 			(show_name no)
@@ -16026,7 +15008,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 217.17 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25079" (at 217.17 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF1200TCE" (at 217.17 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 217.17 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:+3V3")
 		(at 177.8 71.12 0)
@@ -16106,84 +15096,7 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "power:GND")
-		(at 125.73 29.21 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "28a235e5-6741-407a-9a75-8ebe6b940c1d")
-		(property "Reference" "#PWR027"
-			(at 125.73 35.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 125.73 34.29 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 125.73 29.21 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 125.73 29.21 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 125.73 29.21 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "3f5c58b1-4572-4d7f-a9f4-82af25bfec67")
-		)
-		(instances
-			(project "main_1"
-				(path "/692b22e9-96db-4071-8c51-4ad1c8f8434b/c4f5654c-73f4-4698-889e-8d746049ec2a"
-					(reference "#PWR027")
-					(unit 1)
-				)
-			)
-		)
-	)
+
 	(symbol
 		(lib_id "Interface_CAN_LIN:ISO1044BD")
 		(at 198.12 52.07 0)
@@ -16227,7 +15140,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/iso1044.pdf"
+		(property "Datasheet" "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2302220108_Texas-Instruments-ISO1044BDR_C2878225.pdf"
 			(at 198.12 64.77 0)
 			(hide yes)
 			(show_name no)
@@ -16281,7 +15194,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 198.12 52.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C2878225" (at 198.12 52.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "ISO1044BDR" (at 198.12 52.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Texas Instruments" (at 198.12 52.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:GND")
 		(at 177.8 57.15 0)
@@ -16538,7 +15459,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "1u/16V"
+		(property "Value" "4.7u/16V"
 			(at 17.78 113.0362 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16560,7 +15481,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2207071030_Samsung-Electro-Mechanics-CL05A475MO5NUNC_C318563.pdf"
 			(at 15.24 111.76 0)
 			(hide yes)
 			(show_name no)
@@ -16596,7 +15517,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 15.24 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C318563" (at 15.24 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05A475MO5NUNC" (at 15.24 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 15.24 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x03")
 		(at 261.62 99.06 0)
@@ -16725,7 +15654,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF220JTCE_C25092.pdf"
 			(at -13.97 49.53 0)
 			(hide yes)
 			(show_name no)
@@ -16761,7 +15690,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at -13.97 49.53 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25092" (at -13.97 49.53 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF220JTCE" (at -13.97 49.53 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at -13.97 49.53 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Device:C_Small")
 		(at 29.21 177.8 270)
@@ -16806,7 +15743,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 29.21 177.8 0)
 			(hide yes)
 			(show_name no)
@@ -16828,7 +15765,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C1525"
 			(at 29.21 177.8 0)
 			(hide yes)
 			(show_name no)
@@ -16875,89 +15812,16 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 29.21 177.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 29.21 177.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 29.21 177.8 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
+
 	(symbol
-		(lib_id "Connector_Generic:Conn_01x02")
-		(at 17.78 22.86 0)
-		(mirror y)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "37fa8e59-87f3-4f7f-b181-27d652a7f27d")
-		(property "Reference" "J2"
-			(at 17.78 31.75 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "DIP"
-			(at 17.78 29.21 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Connector_PinSocket_2.54mm:PinSocket_1x02_P2.54mm_Vertical"
-			(at 17.78 22.86 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 17.78 22.86 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Generic connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"
-			(at 17.78 22.86 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "c3759718-b53a-4d24-a431-75316c141816")
-		)
-		(pin "2"
-			(uuid "5fb9fce8-0c86-46b9-9ec4-0f6351df7493")
-		)
-		(instances
-			(project "main_1"
-				(path "/692b22e9-96db-4071-8c51-4ad1c8f8434b/c4f5654c-73f4-4698-889e-8d746049ec2a"
-					(reference "J2")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Regulator_Linear:AMS1117")
+		(lib_id "Regulator_Linear:AMS1117-3.3")
 		(at 127 63.5 0)
 		(unit 1)
 		(body_style 1)
@@ -16978,7 +15842,7 @@
 				)
 			)
 		)
-		(property "Value" "AMS1117"
+		(property "Value" "AMS1117-3.3"
 			(at 127 59.69 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16999,7 +15863,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.advanced-monolithic.com/pdf/ds1117.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2410121508_Advanced-Monolithic-Systems-AMS1117-3-3_C6186.pdf"
 			(at 129.54 69.85 0)
 			(hide yes)
 			(show_name no)
@@ -17010,7 +15874,7 @@
 				)
 			)
 		)
-		(property "Description" "1A Low Dropout regulator, positive, adjustable output, SOT-223"
+		(property "Description" "1A Low Dropout regulator, positive, 3.3V fixed output, SOT-223"
 			(at 127 63.5 0)
 			(hide yes)
 			(show_name no)
@@ -17020,6 +15884,21 @@
 					(size 1.27 1.27)
 				)
 			)
+		)
+		(property "LCSC" "C6186"
+			(at 127 63.5 0)
+			(hide yes)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "Manufacturer" "Advanced Monolithic Systems"
+			(at 127 63.5 0)
+			(hide yes)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)"
+			(at 127 63.5 0)
+			(hide yes)
+			(effects (font (size 1.27 1.27)))
 		)
 		(pin "2"
 			(uuid "ebee4697-1e52-4331-9b0f-9b648204ecbd")
@@ -17038,7 +15917,9 @@
 				)
 			)
 		)
-	)
+
+		(property "MPN" "AMS1117-3.3" (at 127 63.5 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:+5VP")
 		(at 228.6 95.25 0)
@@ -17162,7 +16043,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010100_UNI-ROYAL-Uniroyal-Elec-0402WGF2002TCE_C25765.pdf"
 			(at 247.65 76.2 0)
 			(hide yes)
 			(show_name no)
@@ -17198,7 +16079,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 247.65 76.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25765" (at 247.65 76.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF2002TCE" (at 247.65 76.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 247.65 76.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:GND")
 		(at 99.06 181.61 0)
@@ -17320,7 +16209,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/iso1044.pdf"
+		(property "Datasheet" "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2302220108_Texas-Instruments-ISO1044BDR_C2878225.pdf"
 			(at 198.12 86.36 0)
 			(hide yes)
 			(show_name no)
@@ -17374,7 +16263,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 198.12 73.66 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C2878225" (at 198.12 73.66 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "ISO1044BDR" (at 198.12 73.66 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Texas Instruments" (at 198.12 73.66 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x02")
 		(at 316.23 95.25 0)
@@ -17579,7 +16476,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF220JTCE_C25092.pdf"
 			(at -13.97 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -17615,7 +16512,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at -13.97 54.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25092" (at -13.97 54.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF220JTCE" (at -13.97 54.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at -13.97 54.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Interface_CAN_LIN:ISO1044BD")
 		(at 198.12 30.48 0)
@@ -17659,7 +16564,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/iso1044.pdf"
+		(property "Datasheet" "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2302220108_Texas-Instruments-ISO1044BDR_C2878225.pdf"
 			(at 198.12 43.18 0)
 			(hide yes)
 			(show_name no)
@@ -17713,7 +16618,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 198.12 30.48 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C2878225" (at 198.12 30.48 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "ISO1044BDR" (at 198.12 30.48 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Texas Instruments" (at 198.12 30.48 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:GND")
 		(at 29.21 44.45 0)
@@ -17837,7 +16750,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 40.64 111.76 0)
 			(hide yes)
 			(show_name no)
@@ -17873,7 +16786,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 40.64 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 40.64 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 40.64 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 40.64 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Device:C_Small")
 		(at 167.64 97.79 0)
@@ -17919,7 +16840,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 167.64 97.79 0)
 			(hide yes)
 			(show_name no)
@@ -17955,7 +16876,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 167.64 97.79 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 167.64 97.79 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 167.64 97.79 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 167.64 97.79 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:GND")
 		(at 24.13 154.94 0)
@@ -18079,7 +17008,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010216_UNI-ROYAL-Uniroyal-Elec-0402WGF1001TCE_C11702.pdf"
 			(at 99.06 173.99 0)
 			(hide yes)
 			(show_name no)
@@ -18115,7 +17044,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 99.06 173.99 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C11702" (at 99.06 173.99 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF1001TCE" (at 99.06 173.99 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 99.06 173.99 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x03")
 		(at 261.62 115.57 0)
@@ -18280,7 +17217,7 @@
 		)
 	)
 	(symbol
-		(lib_id "Isolator:ADuM1411")
+		(lib_id "Pochi_Interface:ISO7741DBQR")
 		(at 195.58 107.95 0)
 		(unit 1)
 		(body_style 1)
@@ -18322,7 +17259,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.analog.com/media/en/technical-documentation/data-sheets/ADUM1410_1411_1412.pdf"
+		(property "Datasheet" "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2303021000_Texas-Instruments-ISO7741DBQR_C913840.pdf"
 			(at 175.26 107.95 0)
 			(hide yes)
 			(show_name no)
@@ -18333,7 +17270,7 @@
 				)
 			)
 		)
-		(property "Description" "Quad Channel Digital Isolator,10Mbps,SO-16"
+		(property "Description" "100 Mbps quad digital isolator, 3 forward / 1 reverse, default HIGH, EN1/EN2 high or open enables outputs, DBQ-16"
 			(at 195.58 107.95 0)
 			(hide yes)
 			(show_name no)
@@ -18400,7 +17337,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 195.58 107.95 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C913840" (at 195.58 107.95 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "ISO7741DBQR" (at 195.58 107.95 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Texas Instruments" (at 195.58 107.95 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:PWR_FLAG")
 		(at 88.9 107.95 0)
@@ -18616,7 +17561,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF1200TCE_C25079.pdf"
 			(at 217.17 74.93 0)
 			(hide yes)
 			(show_name no)
@@ -18652,7 +17597,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 217.17 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25079" (at 217.17 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF1200TCE" (at 217.17 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 217.17 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_name "PWR_FLAG_1")
 		(lib_id "power:PWR_FLAG")
@@ -18811,86 +17764,7 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "power:GND")
-		(at 22.86 25.4 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "6597c722-0071-4719-b855-b046577fb945")
-		(property "Reference" "#PWR013"
-			(at 29.21 25.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 26.67 25.3999 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(property "Footprint" ""
-			(at 22.86 25.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 22.86 25.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 22.86 25.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "ab5a2ba8-0992-4fb1-ac0d-916a1cb7582d")
-		)
-		(instances
-			(project "main_1"
-				(path "/692b22e9-96db-4071-8c51-4ad1c8f8434b/c4f5654c-73f4-4698-889e-8d746049ec2a"
-					(reference "#PWR013")
-					(unit 1)
-				)
-			)
-		)
-	)
+
 	(symbol
 		(lib_id "Device:C_Small")
 		(at 177.8 73.66 0)
@@ -18936,7 +17810,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 177.8 73.66 0)
 			(hide yes)
 			(show_name no)
@@ -18972,7 +17846,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 177.8 73.66 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 177.8 73.66 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 177.8 73.66 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 177.8 73.66 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:+3V3")
 		(at 167.64 95.25 0)
@@ -19254,7 +18136,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010216_UNI-ROYAL-Uniroyal-Elec-0402WGF1001TCE_C11702.pdf"
 			(at 288.29 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -19290,7 +18172,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 288.29 54.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C11702" (at 288.29 54.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF1001TCE" (at 288.29 54.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 288.29 54.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:+5V")
 		(at 5.08 26.67 270)
@@ -19370,84 +18260,7 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "power:GND")
-		(at 135.89 31.75 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "70d74352-1bdb-4081-9a09-3cfd12720fd3")
-		(property "Reference" "#PWR029"
-			(at 135.89 38.1 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 135.89 36.83 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 135.89 31.75 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 135.89 31.75 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 135.89 31.75 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "eb195162-99b7-48e0-bc73-f1a7b803e483")
-		)
-		(instances
-			(project "main_1"
-				(path "/692b22e9-96db-4071-8c51-4ad1c8f8434b/c4f5654c-73f4-4698-889e-8d746049ec2a"
-					(reference "#PWR029")
-					(unit 1)
-				)
-			)
-		)
-	)
+
 	(symbol
 		(lib_id "power:+3V3")
 		(at 203.2 172.72 0)
@@ -19763,7 +18576,7 @@
 		)
 	)
 	(symbol
-		(lib_id "power:GNDPWR")
+		(lib_id "power:GNDD")
 		(at 228.6 125.73 0)
 		(unit 1)
 		(body_style 1)
@@ -19785,7 +18598,7 @@
 				)
 			)
 		)
-		(property "Value" "GNDPWR"
+		(property "Value" "GNDD"
 			(at 228.473 129.54 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19884,7 +18697,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05C100JB5NNNC_C32949.pdf"
 			(at 43.18 151.13 0)
 			(hide yes)
 			(show_name no)
@@ -19920,7 +18733,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 43.18 151.13 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C32949" (at 43.18 151.13 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05C100JB5NNNC" (at 43.18 151.13 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 43.18 151.13 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:GND")
 		(at 5.08 31.75 90)
@@ -20043,7 +18864,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2310301640_Sunlord-GZ1608D601TF_C1002.pdf"
 			(at 100.33 107.95 0)
 			(hide yes)
 			(show_name no)
@@ -20079,7 +18900,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 100.33 107.95 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1002" (at 100.33 107.95 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "GZ1608D601TF" (at 100.33 107.95 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Sunlord" (at 100.33 107.95 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Device:C_Small")
 		(at 312.42 66.04 0)
@@ -20125,7 +18954,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 312.42 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -20161,7 +18990,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 312.42 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 312.42 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 312.42 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 312.42 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:GND")
 		(at 135.89 88.9 270)
@@ -20363,7 +19200,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF220JTCE_C25092.pdf"
 			(at -13.97 52.07 0)
 			(hide yes)
 			(show_name no)
@@ -20399,7 +19236,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at -13.97 52.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25092" (at -13.97 52.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF220JTCE" (at -13.97 52.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at -13.97 52.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x02")
 		(at 287.02 105.41 0)
@@ -20526,7 +19371,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://akizukidenshi.com/catalog/g/gP-02458/"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2403291504_YXC-Crystal-Oscillators-X322516MLB4SI_C13738.pdf"
 			(at 36.83 143.51 0)
 			(hide yes)
 			(show_name no)
@@ -20568,7 +19413,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 36.83 143.51 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C13738" (at 36.83 143.51 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "X322516MLB4SI" (at 36.83 143.51 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "YXC Crystal Oscillators" (at 36.83 143.51 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Device:LED_Small")
 		(at 99.06 179.07 90)
@@ -20614,7 +19467,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2008201033_Foshan-NationStar-Optoelectronics-NCD0603Y2_C89811.pdf"
 			(at 99.06 179.07 90)
 			(hide yes)
 			(show_name no)
@@ -20661,7 +19514,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 99.06 179.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C89811" (at 99.06 179.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "NCD0603Y2" (at 99.06 179.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Foshan NationStar Optoelectronics" (at 99.06 179.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Device:C_Small")
 		(at 226.06 31.75 0)
@@ -20706,7 +19567,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 226.06 31.75 0)
 			(hide yes)
 			(show_name no)
@@ -20742,7 +19603,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 226.06 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 226.06 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 226.06 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 226.06 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Transistor_FET:2N7002")
 		(at 26.67 39.37 0)
@@ -20790,7 +19659,7 @@
 				(justify left)
 			)
 		)
-		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/NDS7002A-D.PDF"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Jiangsu-Changjing-Electronics-Technology-Co---Ltd--2N7002_C8545.pdf"
 			(at 31.75 43.18 0)
 			(hide yes)
 			(show_name no)
@@ -20830,7 +19699,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 26.67 39.37 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C8545" (at 26.67 39.37 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "2N7002" (at 26.67 39.37 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Jiangsu Changjing Electronics Technology Co., Ltd." (at 26.67 39.37 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_name "R_Small_5")
 		(lib_id "Device:R_Small")
@@ -20874,7 +19751,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF220JTCE_C25092.pdf"
 			(at 10.16 54.61 0)
 			(hide yes)
 			(show_name no)
@@ -20910,7 +19787,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 10.16 54.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25092" (at 10.16 54.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF220JTCE" (at 10.16 54.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 10.16 54.61 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:+5V")
 		(at 135.89 91.44 90)
@@ -20991,7 +19876,7 @@
 		)
 	)
 	(symbol
-		(lib_id "power:GND")
+		(lib_id "power:GNDD")
 		(at 311.15 95.25 270)
 		(unit 1)
 		(body_style 1)
@@ -21013,7 +19898,7 @@
 				)
 			)
 		)
-		(property "Value" "GND"
+		(property "Value" "GNDD"
 			(at 307.34 95.2499 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -21069,181 +19954,8 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "Device:LED_Small")
-		(at 135.89 29.21 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "8cc07716-12d6-4480-ac16-b2a0ae175188")
-		(property "Reference" "D2"
-			(at 138.43 27.8764 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(property "Value" "Green"
-			(at 138.43 30.4164 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(property "Footprint" "LED_SMD:LED_0603_1608Metric"
-			(at 135.89 29.21 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 135.89 29.21 90)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Light emitting diode, small symbol"
-			(at 135.89 29.21 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Sim.Pins" "1=K 2=A"
-			(at 135.89 29.21 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "2"
-			(uuid "2d85453b-8277-428c-b4e6-85a474927daa")
-		)
-		(pin "1"
-			(uuid "276655d8-00b0-407a-b4cc-48be7d12eb13")
-		)
-		(instances
-			(project "main_1"
-				(path "/692b22e9-96db-4071-8c51-4ad1c8f8434b/c4f5654c-73f4-4698-889e-8d746049ec2a"
-					(reference "D2")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:R_Small")
-		(at 135.89 24.13 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "8e515d21-0880-4c12-bb83-d1eaa9623420")
-		(property "Reference" "R11"
-			(at 138.43 22.8599 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.016 1.016)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "47K"
-			(at 138.43 25.3999 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
-			(at 135.89 24.13 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 135.89 24.13 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Resistor, small symbol"
-			(at 135.89 24.13 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "52781188-144b-4418-b7ff-f92529a84599")
-		)
-		(pin "2"
-			(uuid "9771cb31-ee29-45ac-b7ba-625255b3c455")
-		)
-		(instances
-			(project "main_1"
-				(path "/692b22e9-96db-4071-8c51-4ad1c8f8434b/c4f5654c-73f4-4698-889e-8d746049ec2a"
-					(reference "R11")
-					(unit 1)
-				)
-			)
-		)
-	)
+
+
 	(symbol
 		(lib_id "power:GNDD")
 		(at 226.06 35.56 0)
@@ -21446,7 +20158,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010045_UNI-ROYAL-Uniroyal-Elec-0402WGF2201TCE_C25879.pdf"
 			(at 300.99 58.42 0)
 			(hide yes)
 			(show_name no)
@@ -21482,7 +20194,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 300.99 58.42 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25879" (at 300.99 58.42 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF2201TCE" (at 300.99 58.42 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 300.99 58.42 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Mechanical:MountingHole")
 		(at 243.84 170.18 0)
@@ -21603,7 +20323,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_1806151818_Hubei-KENTO-Elec-KT-0603G_C12624.pdf"
 			(at 313.69 114.3 90)
 			(hide yes)
 			(show_name no)
@@ -21650,7 +20370,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 313.69 114.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C12624" (at 313.69 114.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "KT-0603G" (at 313.69 114.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Hubei KENTO Elec" (at 313.69 114.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:GND")
 		(at 97.79 113.03 0)
@@ -21808,86 +20536,7 @@
 			)
 		)
 	)
-	(symbol
-		(lib_id "Connector_Generic:Conn_01x02")
-		(at 120.65 29.21 180)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "a6bc1309-1da3-4934-bf8f-737820572984")
-		(property "Reference" "J3"
-			(at 120.65 20.32 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "VH"
-			(at 120.65 22.86 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Connector_JST:JST_VH_B2PS-VH_1x02_P3.96mm_Horizontal"
-			(at 120.65 29.21 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 120.65 29.21 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Generic connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"
-			(at 120.65 29.21 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "2"
-			(uuid "3bab0150-4c25-4c63-a5a8-9c016c853a69")
-		)
-		(pin "1"
-			(uuid "e176119c-f2c9-4ac4-afe0-ef21c093676b")
-		)
-		(instances
-			(project "main_1"
-				(path "/692b22e9-96db-4071-8c51-4ad1c8f8434b/c4f5654c-73f4-4698-889e-8d746049ec2a"
-					(reference "J3")
-					(unit 1)
-				)
-			)
-		)
-	)
+
 	(symbol
 		(lib_id "Device:R_Small")
 		(at 313.69 109.22 0)
@@ -21933,7 +20582,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010216_UNI-ROYAL-Uniroyal-Elec-0402WGF1001TCE_C11702.pdf"
 			(at 313.69 109.22 0)
 			(hide yes)
 			(show_name no)
@@ -21969,7 +20618,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 313.69 109.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C11702" (at 313.69 109.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF1001TCE" (at 313.69 109.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 313.69 109.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Mechanical:MountingHole")
 		(at 262.89 176.53 0)
@@ -22169,7 +20826,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Jiangsu-Changjing-Electronics-Technology-Co---Ltd--S9012-2T1-RANGE-200-350_C8543.pdf"
 			(at 252.73 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -22208,7 +20865,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 252.73 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C8543" (at 252.73 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "S9012 2T1(RANGE:200-350)" (at 252.73 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Jiangsu Changjing Electronics Technology Co., Ltd." (at 252.73 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:+5VP")
 		(at 226.06 27.94 0)
@@ -22446,7 +21111,7 @@
 		)
 	)
 	(symbol
-		(lib_id "Interface_UART:MAX485E")
+		(lib_id "Pochi_Interface:SP485E")
 		(at 278.13 66.04 0)
 		(unit 1)
 		(body_style 1)
@@ -22489,7 +21154,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://datasheets.maximintegrated.com/en/ds/MAX1487E-MAX491E.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_MaxLinear-SP485EEN-L-TR_C6855.pdf"
 			(at 278.13 64.77 0)
 			(hide yes)
 			(show_name no)
@@ -22500,7 +21165,7 @@
 				)
 			)
 		)
-		(property "Description" "Half duplex RS-485/RS-422, 2.5 Mbps, ±15kV electro-static discharge (ESD) protection, no slew-rate, no low-power shutdown, with receiver/driver enable, 32 receiver drive capability, DIP-8 and SOIC-8"
+		(property "Description" "5 V half-duplex RS-485 transceiver, enhanced ESD, 10 Mbps, SOIC-8"
 			(at 278.13 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -22543,7 +21208,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 278.13 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C6855" (at 278.13 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "SP485EEN-L/TR" (at 278.13 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "MaxLinear" (at 278.13 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Switch:SW_Push")
 		(at 29.21 172.72 0)
@@ -22587,7 +21260,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_XUNPU-TS-1088-AR02016_C720477.pdf"
 			(at 29.21 167.64 0)
 			(hide yes)
 			(show_name no)
@@ -22609,7 +21282,7 @@
 				)
 			)
 		)
-		(property "LCSC" ""
+		(property "LCSC" "C720477"
 			(at 29.21 172.72 0)
 			(hide yes)
 			(show_name no)
@@ -22656,7 +21329,13 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 29.21 172.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "TS-1088-AR02016" (at 29.21 172.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "XUNPU" (at 29.21 172.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Device:C_Small")
 		(at 226.06 53.34 0)
@@ -22701,7 +21380,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 226.06 53.34 0)
 			(hide yes)
 			(show_name no)
@@ -22737,7 +21416,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 226.06 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 226.06 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 226.06 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 226.06 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_name "R_Small_1")
 		(lib_id "Device:R_Small")
@@ -22762,7 +21449,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "100k"
 			(at 45.72 175.2599 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -22784,7 +21471,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010100_UNI-ROYAL-Uniroyal-Elec-0402WGF1003TCE_C25741.pdf"
 			(at 43.18 173.99 0)
 			(hide yes)
 			(show_name no)
@@ -22820,7 +21507,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 43.18 173.99 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25741" (at 43.18 173.99 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF1003TCE" (at 43.18 173.99 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 43.18 173.99 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Mechanical:MountingHole")
 		(at 243.84 176.53 0)
@@ -22976,7 +21671,7 @@
 		)
 	)
 	(symbol
-		(lib_id "power:GND")
+		(lib_id "power:GNDD")
 		(at 313.69 116.84 0)
 		(unit 1)
 		(body_style 1)
@@ -22998,7 +21693,7 @@
 				)
 			)
 		)
-		(property "Value" "GND"
+		(property "Value" "GNDD"
 			(at 313.69 121.92 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -23451,7 +22146,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010216_UNI-ROYAL-Uniroyal-Elec-0402WGF1001TCE_C11702.pdf"
 			(at 15.24 39.37 0)
 			(hide yes)
 			(show_name no)
@@ -23487,7 +22182,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 15.24 39.37 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C11702" (at 15.24 39.37 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF1001TCE" (at 15.24 39.37 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 15.24 39.37 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:GND")
 		(at 5.08 67.31 90)
@@ -23692,7 +22395,7 @@
 				(justify right)
 			)
 		)
-		(property "Datasheet" "https://www.st.com/resource/en/datasheet/stm32g474cb.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_STMicroelectronics-STM32G474CBT6_C730123.pdf"
 			(at 78.74 154.94 0)
 			(hide yes)
 			(show_name no)
@@ -23866,7 +22569,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 78.74 154.94 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C730123" (at 78.74 154.94 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "STM32G474CBT6" (at 78.74 154.94 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "STMicroelectronics" (at 78.74 154.94 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:GND")
 		(at 88.9 113.03 0)
@@ -23945,85 +22656,7 @@
 			)
 		)
 	)
-	(symbol
-		(lib_name "PWR_FLAG_1")
-		(lib_id "power:PWR_FLAG")
-		(at 213.36 172.72 180)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "c96d28ee-0d3d-44ac-bd9e-0bd59fb897a8")
-		(property "Reference" "#FLG05"
-			(at 213.36 174.625 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "PWR_FLAG"
-			(at 213.36 177.8 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" ""
-			(at 213.36 172.72 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 213.36 172.72 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Special symbol for telling ERC where power comes from"
-			(at 213.36 172.72 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "42a431c2-2e1a-4027-8cef-d3b63a7455c1")
-		)
-		(instances
-			(project "main_1"
-				(path "/692b22e9-96db-4071-8c51-4ad1c8f8434b/c4f5654c-73f4-4698-889e-8d746049ec2a"
-					(reference "#FLG05")
-					(unit 1)
-				)
-			)
-		)
-	)
+
 	(symbol
 		(lib_id "power:+3V3")
 		(at 177.8 27.94 0)
@@ -24226,7 +22859,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL10A105KB8NNNC_C15849.pdf"
 			(at 109.22 66.04 0)
 			(hide yes)
 			(show_name no)
@@ -24262,7 +22895,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 109.22 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C15849" (at 109.22 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL10A105KB8NNNC" (at 109.22 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 109.22 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:+5VP")
 		(at 313.69 106.68 0)
@@ -24386,7 +23027,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010045_UNI-ROYAL-Uniroyal-Elec-0402WGF2201TCE_C25879.pdf"
 			(at 300.99 72.39 0)
 			(hide yes)
 			(show_name no)
@@ -24422,7 +23063,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 300.99 72.39 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25879" (at 300.99 72.39 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF2201TCE" (at 300.99 72.39 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 300.99 72.39 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x02")
 		(at 287.02 97.79 0)
@@ -24584,7 +23233,7 @@
 		)
 	)
 	(symbol
-		(lib_id "power:GND")
+		(lib_id "power:GNDD")
 		(at 256.54 113.03 270)
 		(unit 1)
 		(body_style 1)
@@ -24606,7 +23255,7 @@
 				)
 			)
 		)
-		(property "Value" "GND"
+		(property "Value" "GNDD"
 			(at 252.73 113.0299 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -24707,7 +23356,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 177.8 52.07 0)
 			(hide yes)
 			(show_name no)
@@ -24743,7 +23392,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 177.8 52.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 177.8 52.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 177.8 52.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 177.8 52.07 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "Device:C_Small")
 		(at 53.34 111.76 0)
@@ -24789,7 +23446,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05B104KO5NNNC_C1525.pdf"
 			(at 53.34 111.76 0)
 			(hide yes)
 			(show_name no)
@@ -24825,7 +23482,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 53.34 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C1525" (at 53.34 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05B104KO5NNNC" (at 53.34 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 53.34 111.76 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_name "R_Small_2")
 		(lib_id "Device:R_Small")
@@ -24872,7 +23537,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF1200TCE_C25079.pdf"
 			(at 83.82 35.56 0)
 			(hide yes)
 			(show_name no)
@@ -24908,7 +23573,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 83.82 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25079" (at 83.82 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF1200TCE" (at 83.82 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 83.82 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:+3V3")
 		(at 142.24 63.5 0)
@@ -25187,7 +23860,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010045_UNI-ROYAL-Uniroyal-Elec-0402WGF7501TCE_C25918.pdf"
 			(at 245.11 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -25223,7 +23896,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)" (at 245.11 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25918" (at 245.11 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF7501TCE" (at 245.11 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 245.11 55.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:GND")
 		(at 167.64 125.73 0)
@@ -25514,7 +24195,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05A105KA5NQNC_C52923.pdf"
 			(at 97.79 110.49 0)
 			(hide yes)
 			(show_name no)
@@ -25550,7 +24231,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 97.79 110.49 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C52923" (at 97.79 110.49 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05A105KA5NQNC" (at 97.79 110.49 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 97.79 110.49 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:+5VP")
 		(at 256.54 99.06 90)
@@ -25676,7 +24365,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF1200TCE_C25079.pdf"
 			(at 217.17 31.75 0)
 			(hide yes)
 			(show_name no)
@@ -25712,7 +24401,15 @@
 				)
 			)
 		)
-	)
+
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 217.17 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25079" (at 217.17 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF1200TCE" (at 217.17 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 217.17 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
 	(symbol
 		(lib_id "power:+5V")
 		(at 135.89 111.76 90)
@@ -26139,4 +24836,40 @@
 			)
 		)
 	)
+
+
+(symbol (lib_id "Device:C_Small") (at 43.18 125.73 0) (unit 1) (body_style 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (in_pos_files yes) (dnp no) (uuid "d2583211-6379-41e1-ac79-a0e6978c2907") (property "Reference" "C26" (at 45.72 124.46 0) (effects (font (size 1.0 1.0)) (justify left)))(property "Value" "1u/25V" (at 45.72 127.0 0) (effects (font (size 1.0 1.0)) (justify left)))(property "Footprint" "Capacitor_SMD:C_0402_1005Metric" (at 45.72 127.0 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2304140030_Samsung-Electro-Mechanics-CL05A105KA5NQNC_C52923.pdf" (at 45.72 127.0 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(property "Description" "" (at 45.72 127.0 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(pin "1" (uuid "044ce023-1440-460f-bb2c-2b807cc5eeb9"))(pin "2" (uuid "b0bac084-01a4-4788-8b0b-1b8b077ffbf8"))(instances (project "main_1" (path "/692b22e9-96db-4071-8c51-4ad1c8f8434b/c4f5654c-73f4-4698-889e-8d746049ec2a" (reference "C26") (unit 1))))
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 43.18 125.73 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C52923" (at 43.18 125.73 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "CL05A105KA5NQNC" (at 43.18 125.73 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "Samsung Electro-Mechanics" (at 43.18 125.73 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
+(symbol (lib_id "power:GND") (at 27.94 129.54 0) (unit 1) (body_style 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (in_pos_files yes) (dnp no) (uuid "ccda14a2-9b14-43fe-91ea-57ba7f548c33") (property "Reference" "#PWR0201" (at 30.48 128.27 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(property "Value" "GND" (at 30.48 130.81 0) (effects (font (size 1.0 1.0)) (justify left)))(property "Footprint" "" (at 30.48 130.81 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(property "Datasheet" "" (at 30.48 130.81 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(property "Description" "" (at 30.48 130.81 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(pin "1" (uuid "d91ecc80-c451-431e-a54d-8827b02e367c"))(instances (project "main_1" (path "/692b22e9-96db-4071-8c51-4ad1c8f8434b/c4f5654c-73f4-4698-889e-8d746049ec2a" (reference "#PWR0201") (unit 1)))))
+(wire (pts (xy 27.94 119.38) (xy 43.18 119.38)) (stroke (width 0) (type default)) (uuid "f8a80eb9-3677-4401-b50a-143dbbe74471"))
+(wire (pts (xy 43.18 119.38) (xy 60.96 119.38)) (stroke (width 0) (type default)) (uuid "1607ba3a-1f79-4b64-95a4-a0120c14c086"))
+(wire (pts (xy 27.94 119.38) (xy 27.94 123.19)) (stroke (width 0) (type default)) (uuid "420c7f0b-9476-413d-be7a-eb8682dcb6e4"))
+(wire (pts (xy 43.18 119.38) (xy 43.18 123.19)) (stroke (width 0) (type default)) (uuid "2651bad5-7fbd-47e1-8a62-bd78b3cc61ed"))
+(wire (pts (xy 27.94 128.27) (xy 27.94 129.54)) (stroke (width 0) (type default)) (uuid "07c2461b-e1a2-4a48-96bc-baa773480215"))
+(wire (pts (xy 43.18 128.27) (xy 43.18 129.54)) (stroke (width 0) (type default)) (uuid "c89f8f21-cff7-4e40-8560-5d5239c61a98"))
+(wire (pts (xy 27.94 129.54) (xy 43.18 129.54)) (stroke (width 0) (type default)) (uuid "a6a63684-41bd-406d-ab23-8e6cdccbf7b2"))
+(junction (at 43.18 119.38) (diameter 0) (color 0 0 0 0) (uuid "39ff1b8a-e607-40cc-b122-ab20236d34e7"))
+(junction (at 60.96 119.38) (diameter 0) (color 0 0 0 0) (uuid "a3618c0e-d1a6-4063-87e6-2bf3d43210c9"))
+(junction (at 27.94 129.54) (diameter 0) (color 0 0 0 0) (uuid "13353f7e-3271-4d94-b70d-e5b5491820a8"))
+(wire (pts (xy 60.96 115.57) (xy 60.96 119.38)) (stroke (width 0) (type default)) (uuid "5a50142a-54ff-4b76-8855-14edfe6f5610"))
+(wire (pts (xy 60.96 119.38) (xy 60.96 121.92)) (stroke (width 0) (type default)) (uuid "c8f68b71-3b28-4eaf-88af-2c68759902ec"))
+(symbol (lib_name "R_Small_1") (lib_id "Device:R_Small") (at 93.98 48.26 0) (unit 1) (body_style 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (in_pos_files yes) (dnp no) (uuid "545bc1c1-3cbf-48ec-94d0-1aadf9381303") (property "Reference" "R25" (at 96.52 46.99 0) (effects (font (size 1.0 1.0)) (justify left)))(property "Value" "10k" (at 96.52 49.53 0) (effects (font (size 1.0 1.0)) (justify left)))(property "Footprint" "Resistor_SMD:R_0402_1005Metric" (at 96.52 49.53 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2411221126_UNI-ROYAL-Uniroyal-Elec-0402WGF1002TCE_C25744.pdf" (at 96.52 49.53 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(property "Description" "" (at 96.52 49.53 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(pin "1" (uuid "b3c1a507-5bef-4c6e-9f96-10857a413ad2"))(pin "2" (uuid "43264d8d-5ab4-4e4b-bd75-b91e91ff45b3"))(instances (project "main_1" (path "/692b22e9-96db-4071-8c51-4ad1c8f8434b/c4f5654c-73f4-4698-889e-8d746049ec2a" (reference "R25") (unit 1))))
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 93.98 48.26 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "LCSC" "C25744" (at 93.98 48.26 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "MPN" "0402WGF1002TCE" (at 93.98 48.26 0) (effects (font (size 1.27 1.27)) (hide yes)))
+
+		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 93.98 48.26 0) (effects (font (size 1.27 1.27)) (hide yes)))
+)
+(label "RS485_DE" (at 93.98 45.72 0) (effects (font (size 1.0 1.0)) (justify left bottom)) (uuid "661dac8c-f261-4c77-a012-0d2e20a08c6b"))
+(symbol (lib_id "power:GND") (at 93.98 53.34 0) (unit 1) (body_style 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (in_pos_files yes) (dnp no) (uuid "612deadb-a30f-4c6d-b66e-a4cc5c8761a8") (property "Reference" "#PWR0202" (at 96.52 52.07 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(property "Value" "GND" (at 96.52 54.61 0) (effects (font (size 1.0 1.0)) (justify left)))(property "Footprint" "" (at 96.52 54.61 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(property "Datasheet" "" (at 96.52 54.61 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(property "Description" "" (at 96.52 54.61 0) (hide yes) (effects (font (size 1.0 1.0)) (justify left)))(pin "1" (uuid "fc8cf77a-889a-4f06-95f1-382b589656b4"))(instances (project "main_1" (path "/692b22e9-96db-4071-8c51-4ad1c8f8434b/c4f5654c-73f4-4698-889e-8d746049ec2a" (reference "#PWR0202") (unit 1)))))
+(wire (pts (xy 93.98 50.8) (xy 93.98 53.34)) (stroke (width 0) (type default)) (uuid "541b3450-1390-45fd-87dd-749eb4141bfb"))
 )

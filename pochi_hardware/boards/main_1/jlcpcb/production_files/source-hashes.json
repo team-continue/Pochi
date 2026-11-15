@@ -1,0 +1,19 @@
+{
+  "MCU.kicad_sch": "37b68e734de497266c788672151de5eef2f267721028c0e6704252039cd93d4a",
+  "Pochi_Interface.kicad_sym": "33a864279038cc40065c925aef6f305aac7121c85467b601b1a58da606c873b9",
+  "Pochi_Power.kicad_sym": "5bf54059ba32e849840184e087b6778515420f3a5ac0fdf55d4d2702a4a71b09",
+  "Power.kicad_sch": "fa7d37a9a13321b45e7c45066981ccf4534f948ab3ad31128081d7b0637e737e",
+  "jlcpcb/assignment_manifest.json": "23e87d8cac109b5ed4037091c5d55875cf6a6c9fce94087e9d150bfb26b80b6b",
+  "jlcpcb/production_files/BOM-main_1.csv": "5478db43f7cbd3a6f5ac2558315075ae2be74b510dd9ee98cc27c19d19c4234a",
+  "jlcpcb/production_files/CPL-main_1.csv": "5152166ef782ae3166143e90a484b03104aed9eb5ee298038943ffe221ee3e88",
+  "jlcpcb/production_files/Gerber-main_1.zip": "5624889f33bcff176a600d5b11947733ad6f26e1362596e53d32e30aa71679a8",
+  "jlcpcb/production_files/README.txt": "d8168a89527758df7e62f42bccbb4bd5b31b3bbd4efdcb20983cc8fd06ffd303",
+  "jlcpcb/production_files/drc.json": "8ad2a8dc2a1fdc048246081e3ac94fab3ac7920678cb422d8fb6771b3c4c6c7b",
+  "jlcpcb/production_files/drill-report.txt": "0b84f20eb07ed0eb7e7f7e9632713803ba393f05a474cecaa88756a4e83f5140",
+  "jlcpcb/production_files/manual-assembly.csv": "7bff9946720efdbaf8f9febe474781421641edc9fe11fc48fe35aae532f166bd",
+  "jlcpcb/production_files/part-audit.csv": "71726935dc6213fd5b914c3049fc818488b6e886a76627c2a914480a29cfa39e",
+  "jlcpcb/project.db": "18372ae89ac3ea4df9074abcc71d4dca77f44eb175e2ea9435da0a5cfca45c73",
+  "main_1.kicad_pcb": "3a16969a2e81da1417090cf99938980c7b8b3986d754dd9b6bf1091ab3b6d939",
+  "main_1.kicad_pro": "99f5f4cbededad131d216d1e812c85983024042425e5734e74e7fd7f0cf4f0e4",
+  "main_1.kicad_sch": "dc5c5a96985a1c38d3aa24cb2a40b145c22c8d396a74e90c79055fc8e5295aa7"
+}
