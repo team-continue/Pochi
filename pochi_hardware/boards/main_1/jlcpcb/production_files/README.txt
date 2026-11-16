@@ -1,4 +1,4 @@
-main_1 / JLCPCB manufacturing snapshot — 2026-11-15
+main_1 / JLCPCB manufacturing snapshot — 2026-11-16
 
 STATUS: Exported for manufacturing review, NOT approved for ordering.
 No files have been submitted to JLCPCB and no order has been placed.
@@ -10,7 +10,7 @@ FILES
   manual-assembly.csv    17 through-hole connectors + the 12-pin IMU module.
   part-audit.csv          Part numbers, Basic/Extended classes and stock snapshot.
   drc.json               0 violations / 0 unconnected / 0 schematic mismatches.
-  drill-report.txt       501 plated holes; 28 NPTH, including 20 breakaway holes.
+  drill-report.txt       508 plated holes; 16 NPTH, including 8 breakaway holes.
   source-hashes.json     Source and output hashes for this snapshot.
 
 ASSIGNMENTS
@@ -38,9 +38,49 @@ ASSIGNMENTS
 
 BOARD/ASSEMBLY SETTINGS TO REVIEW
   Two layers, 1.6mm thickness, 35um (~1oz) copper as recorded in the PCB.
-  This is the connected two-board outline with mouse-bite tabs, not V-score.
-  The Gerber job includes the 0.1mm outline stroke in its 100.1 x 122.1mm bounds;
-  outline centre-line dimensions, panel pricing and support rails need review.
+  ORing is nested inside the HAT opening, connected by two upper side tabs.
+  Overall outline is 99.7 x 79.0mm; including the 0.1mm outline stroke, the
+  exported bounds are 99.8 x 79.1mm. No external manufacturing rails included.
+  Each tab has ONE row of FOUR 0.6mm NPTH mouse-bite holes at 0.95mm pitch.
+  Tab width is 4.05mm rather than 5mm. Hole-to-hole edge gap remains 0.35mm.
+  Rounded copper keepout bounds are 1.2 x 4.65mm rather than 2 x 6mm,
+  maintaining at least 0.3mm copper clearance from the hole edges and
+  0.6mm from the break-line centre. Both copper layers remain excluded.
+  The global 0.5mm routed-edge clearance rule is unchanged.
+  Four holes are fewer than JLCPCB's typical 5-8-hole examples; confirm tab
+  strength/handling and acceptance with the fabricator before ordering.
+  Hole/copper clearance reference: https://jlcpcb.com/blog/pcb-mouse-bites
+  The minimum routed gap is 1.6mm with rounded ends; this is NOT V-score.
+  ORing retains its rounded 70 x 40mm outline and all original fixing holes.
+  The rejected 5mm left recess / projecting HAT tongue has been removed.
+  The smooth HAT opening is brought 0.4mm closer on both sides and below.
+  CAN3 bypasses J8 on the left, H on F.Cu and L on B.Cu. Most of the route
+  overlaps; local offsets avoid LED/5VP crossings. The length-tuning hump
+  beside J8 has been removed as requested; CAN3 planar length mismatch is
+  now approximately 1.72mm (not 0.02mm). 5VP changes layers using two vias.
+  CAN1/2 move inward, leaving a continuous GNDD strip beside J8; 0.3mm drill /
+  0.6mm diameter stitching vias connect the ground on both sides.
+  The J8 corner now continues inward along straight 45-degree segments,
+  without a V-shaped return. Both CAN1/2 are rerouted through to their
+  transceivers to preserve the ground corridor on F.Cu and B.Cu. One GNDD
+  stitch is moved clear of CAN2. The parallel 0.2mm signal traces use 0.5mm
+  centre spacing (0.3mm edge gap) locally so no thin ground sliver fills the
+  gap. The external ground corridor is retained on both copper layers.
+  LED_PWM_OUT1 changes layers closer to J8, shortening its front-side run.
+  Its rear-side diagonal follows CAN3_L with 0.5mm centre spacing (0.3mm
+  copper gap), removing the thin ground finger between the long parallel
+  runs. CAN3 H/L routing is unchanged by this PWM-only adjustment. Corners
+  remain rounded. The user's latest shorter 5VP path beside J9 and removal
+  of local ground stitches are preserved.
+  Component positions and ground separation remain unchanged.
+  Orin fixing holes, the 40-pin header and J5 have not moved. H1-H3 copper
+  keepouts extend to the nearby edges; all distinct ground nets stay separate.
+  Separate ORing BEFORE mounting the HAT on Orin. Trim residual tab stubs;
+  recheck fan/cable clearances with the changed opening before assembly.
+  Panel pricing, tab strength, support rails and assembly handling require
+  fabricator review even though the outline is below 100 x 100mm.
+  JLCPCB lists 1.6mm or 2mm mouse-bite panel board spacing:
+  https://jlcpcb.com/capabilities/Capab
   BOM/CPL exclude mounting holes, logos, breakaway footprints, all connectors
   and U2. These are not missing SMT assignments: U2 is a purchased module and
   the connectors are provisionally hand-assembled. See manual-assembly.csv.
