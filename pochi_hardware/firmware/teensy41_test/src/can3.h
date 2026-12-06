@@ -28,16 +28,16 @@ constexpr float CAN3_INITIAL_POSITION_RAD[CAN3_MOTOR_COUNT] = {
 // CAN ID. These limits are enforced even if a host sends a wider target.
 constexpr float CAN3_PI = 3.14159265358979323846f;
 constexpr float CAN3_MIN_POSITION_RAD[CAN3_MOTOR_COUNT] = {
-    -3.0f * CAN3_PI / 4.0f, -CAN3_PI / 2.0f, -2.0f * CAN3_PI / 9.0f,
-    -3.0f * CAN3_PI / 4.0f, -CAN3_PI / 2.0f, -2.0f * CAN3_PI / 9.0f,
-    -3.0f * CAN3_PI / 4.0f, -CAN3_PI / 2.0f, -2.0f * CAN3_PI / 9.0f,
-    -3.0f * CAN3_PI / 4.0f, -CAN3_PI / 2.0f, -2.0f * CAN3_PI / 9.0f,
+    -CAN3_PI, -3.0f * CAN3_PI / 4.0f, -3.0f * CAN3_PI / 4.0f,
+    -CAN3_PI, -3.0f * CAN3_PI / 4.0f, -3.0f * CAN3_PI / 4.0f,
+    -CAN3_PI, -3.0f * CAN3_PI / 4.0f, -3.0f * CAN3_PI / 4.0f,
+    -CAN3_PI, -3.0f * CAN3_PI / 4.0f, -3.0f * CAN3_PI / 4.0f,
 };
 constexpr float CAN3_MAX_POSITION_RAD[CAN3_MOTOR_COUNT] = {
-    3.0f * CAN3_PI / 4.0f, CAN3_PI / 2.0f, CAN3_PI / 2.0f,
-    3.0f * CAN3_PI / 4.0f, CAN3_PI / 2.0f, CAN3_PI / 2.0f,
-    3.0f * CAN3_PI / 4.0f, CAN3_PI / 2.0f, CAN3_PI / 2.0f,
-    3.0f * CAN3_PI / 4.0f, CAN3_PI / 2.0f, CAN3_PI / 2.0f,
+    CAN3_PI, 3.0f * CAN3_PI / 4.0f, 3.0f * CAN3_PI / 4.0f,
+    CAN3_PI, 3.0f * CAN3_PI / 4.0f, 3.0f * CAN3_PI / 4.0f,
+    CAN3_PI, 3.0f * CAN3_PI / 4.0f, 3.0f * CAN3_PI / 4.0f,
+    CAN3_PI, 3.0f * CAN3_PI / 4.0f, 3.0f * CAN3_PI / 4.0f,
 };
 
 enum : uint8_t {

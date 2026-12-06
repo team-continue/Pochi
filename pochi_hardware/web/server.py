@@ -37,9 +37,9 @@ IMU_INITIALIZED = 1 << 0
 IMU_SAMPLE_VALID = 1 << 1
 
 JOINT_LIMITS_RAD = {
-    "hip": (math.radians(-40.0), math.pi / 2.0),
-    "thigh": (-math.pi / 2.0, math.pi / 2.0),
-    "calf": (-3.0 * math.pi / 4.0, 3.0 * math.pi / 4.0),
+    "hip": (-3.0 * math.pi / 4.0, 3.0 * math.pi / 4.0),
+    "thigh": (-3.0 * math.pi / 4.0, 3.0 * math.pi / 4.0),
+    "calf": (-math.pi, math.pi),
 }
 
 

@@ -191,9 +191,9 @@ const EMPTY_STATE: RobotState = {
 };
 
 const LIMITS_DEG: Record<string, [number, number]> = {
-  hip: [-40, 90],
-  thigh: [-90, 90],
-  calf: [-135, 135],
+  hip: [-135, 135],
+  thigh: [-135, 135],
+  calf: [-180, 180],
 };
 
 // Motor mounting direction affects only the robot drawing. Encoder numbers and
