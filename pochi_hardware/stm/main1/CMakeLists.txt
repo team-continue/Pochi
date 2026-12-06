@@ -36,6 +36,7 @@ add_executable(${CMAKE_PROJECT_NAME})
 
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)
+add_subdirectory(User)
 
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
@@ -81,7 +82,7 @@ add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
 
 # `cmake --build build --target flash` uses STM32CubeProgrammer.
 # macOS programs through ST-Link/SWD. Linux (including Jetson Orin) uses the
-# STM32 ROM bootloader over UART and assumes the MCU is already in boot mode.
+# STM32 ROM bootloader over UART; tools/flash_orin.sh enters boot mode first.
 find_program(STM32_PROGRAMMER_CLI
     NAMES STM32_Programmer_CLI
     HINTS
@@ -106,17 +107,28 @@ if(STM32_PROGRAMMER_CLI)
             COMMENT "Flashing ${CMAKE_PROJECT_NAME} through ST-Link/SWD"
         )
     elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
-        set(STM32_UART_PORT "/dev/ttyUSB0" CACHE STRING
+        set(STM32_UART_PORT "/dev/ttyTHS1" CACHE STRING
             "UART device connected to the STM32 ROM bootloader")
         set(STM32_UART_BAUD "115200" CACHE STRING
             "UART baud rate used by STM32CubeProgrammer")
+        set(STM32_GPIO_CHIP "gpiochip0" CACHE STRING
+            "GPIO chip that drives BOOT0 and NRST")
+        set(STM32_BOOT0_LINE "105" CACHE STRING
+            "GPIO line driving BOOT0 (Orin 40-pin header pin 29)")
+        set(STM32_NRST_LINE "50" CACHE STRING
+            "GPIO line driving the NRST transistor (Orin 40-pin header pin 12)")
 
+        # tools/flash_orin.sh drives BOOT0/NRST around the UART write and
+        # always returns the MCU to the application, even on failure.
         add_custom_target(flash
-            COMMAND ${STM32_PROGRAMMER_CLI}
-                    -c port=${STM32_UART_PORT} br=${STM32_UART_BAUD}
-                    -w ${BIN_FILE} 0x08000000
-                    -v
-                    --start 0x08000000
+            COMMAND ${CMAKE_COMMAND} -E env
+                    STM32_PROGRAMMER_CLI=${STM32_PROGRAMMER_CLI}
+                    STM32_UART_PORT=${STM32_UART_PORT}
+                    STM32_UART_BAUD=${STM32_UART_BAUD}
+                    STM32_GPIO_CHIP=${STM32_GPIO_CHIP}
+                    STM32_BOOT0_LINE=${STM32_BOOT0_LINE}
+                    STM32_NRST_LINE=${STM32_NRST_LINE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tools/flash_orin.sh ${BIN_FILE}
             DEPENDS ${CMAKE_PROJECT_NAME}
             USES_TERMINAL
             COMMENT "Flashing ${CMAKE_PROJECT_NAME}.bin over ${STM32_UART_PORT}"
