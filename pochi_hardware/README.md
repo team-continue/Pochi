@@ -69,9 +69,11 @@ npm run start -- --ip 0.0.0.0 --port 3000
 uv run python -m pochi_hardware.web.server --sim
 ```
 
-SPIリンクの優先度: `--rt-priority`（既定40）でSPIスレッドをSCHED_FIFOにします。
-ユーザーにrtprio権限がない場合は通常の優先度のまま動き、画面の「電源」パネルと
-`stats.realtime` に「無効」と出ます。
+SPIリンクの優先度: SPIスレッドはSCHED_FIFOの優先度90（`--rt-priority`）で動きます。
+これにはユーザーサービスのrtprio上限が必要で、`stm/main1/tools/orin/setup_orin.sh` が
+`/etc/systemd/system/user@.service.d/pochi-rtprio.conf`（`LimitRTPRIO=99`）を置きます。
+上限がない場合は通常の優先度のまま動き、画面の「電源」パネルと `stats.realtime` に
+「無効」と出ます。
 
 ### Viewer controls and safety
 
@@ -81,7 +83,8 @@ SPIリンクの優先度: `--rt-priority`（既定40）でSPIスレッドをSCHE
 - 全12台から有効な位置が返り、故障がなく、CAN1/CAN2が正常で、STMファームがトルク許可ビルド
   （`MAIN1_ALLOW_MIT=ON`）のときだけ`TORQUE ON`できます。許可のないファームでは画面に
   `FIRMWARE TORQUE LOCKED` と表示されます。
-- 最後のWeb画面を閉じた場合、APIは全軸を自動Disableします。API終了時も全軸Disableします。
+- 最後のWeb画面を閉じた場合、APIはトルクを切らず目標値を固定します（下の `HOLD`）。
+  APIを正常終了（`systemctl --user stop/restart`）したときは全軸Disableします。
 - 可動域はHip/Thighが±135°、Calfが±180°で、STMファームの `joint_layout.hpp` と同じ値です。
 - 上部の「電源」ボタン（バッテリー電圧を表示）で、Power Boardの電圧・電流・出力状態・設定値・
   受信した生フレーム、CAN1〜3の状態、SPIリンクの統計を確認できます。読み取り専用です。
@@ -141,9 +144,19 @@ npm run build
   （センサーはICM-45686に変わりました）。
 - 速度・トルク・温度はモーターを駆動している間だけ届きます。トルクOFF中は位置のみで、
   それ以外は `null`（NaN）です。モーター電流Iqと母線電圧は各モーター約0.6秒ごとの更新です。
-- STMには故障時のダンピングモードがありません。モーター1台の故障、CAN1/2のbus-off、
-  50 msの指令途絶のいずれでも、STMは全軸のトルクを切ります。ホスト側の `FAULT DAMPING` は
-  ゲインを Kp=0 / Kd=3 に固定して再投入を禁止する状態で、トルクを維持するものではありません。
+- **エラー時はトルクを切らず、目標値を固定します（`HOLD`）。** 全軸の投入が終わったあとに
+  モーター1台の故障・無応答・RUN状態の喪失、CAN1/2のbus-off、50 msの指令途絶のどれかが
+  起きると、STMは全軸へ直前の目標位置とゲインを送り続けます（速度とトルクの上乗せは0）。
+  停止フレームは送りません。その後の目標値は無視され、`safetyState` は `HOLD`、状態の
+  `hold` が真になります。故障した軸自身はモーター内部の保護で止まります。
+- `HOLD` を終わらせるのは `TORQUE OFF` と `E-STOP` だけです。エラーが消えても、APIが
+  再起動しても続きます（再起動直後のAPIが送るenable=0では解除されません）。
+  **Orinが止まった場合にトルクを切る手段は電源スイッチだけ**で、固定中は電流が流れ続けます。
+- 制御プログラムの切断・指令途絶（100 ms）、不正な指令、最後のWeb画面を閉じたときも、
+  APIはトルクを切らず同じ `HOLD` を要求します。
+- 1軸ずつ投入している途中のエラーだけは、従来どおり全軸を止めます。
+- ホスト側の `FAULT DAMPING` は歩行スクリプトが中断時に要求する別の状態で、ゲインを
+  Kp=0 / Kd=3 に固定して再投入を禁止します。
 - 駆動するモーターの集合を変えると、STMはいったん全軸を止めてから新しい集合を投入し直します。
 - `/control` の状態メッセージは形式が変わりました（`PSTA` version 2）。別のPCで歩行スクリプトを
   動かす場合は、そのPCの `pochi_client` もこのリビジョンに更新してください。

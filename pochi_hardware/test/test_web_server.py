@@ -186,14 +186,16 @@ def test_global_mit_gains_reject_out_of_range_values(kp: float, kd: float) -> No
         service.handle_message({"type": "gains", "kp": kp, "kd": kd})
 
 
-def test_last_browser_disconnect_disables_every_motor() -> None:
+def test_last_browser_disconnect_holds_instead_of_cutting_torque() -> None:
     link, client, service = rig()
     service.register_browser()
     service.enable_all()
     service.unregister_browser()
 
-    assert link.want_enable == 0
-    assert not service.torque_enabled
+    assert link.want_enable == ALL and link.want_hold
+    assert service.torque_enabled
+    service.disable_all()
+    assert link.want_enable == 0 and link.want_release and not link.want_hold
 
 
 def test_firmware_disarm_forces_web_request_off_after_active() -> None:

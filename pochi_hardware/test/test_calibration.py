@@ -137,8 +137,10 @@ def test_link_watchdog_independent_of_api_loop(tmp_path):
     assert link.want_enable == ALL
     client.set_control_deadline(time.monotonic_ns()-1)
     link.step()
-    assert client.control_timeout_latched
-    assert link.want_enable == 0 and client.latest_state().enabled_mask == 0
+    # The watchdog freezes the targets; it no longer cuts the torque.
+    state = client.latest_state()
+    assert client.control_timeout_latched and link.want_enable == ALL
+    assert state.hold and state.enabled_mask == ALL
 
 def capture_all(link, service, owner, measured=.01):
     cal = service.calibration; cal.capture(owner)

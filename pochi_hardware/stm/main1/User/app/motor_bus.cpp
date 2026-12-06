@@ -208,10 +208,30 @@ void MotorBus::disarm()
     selected_ = enabled_ = 0;
     enabling_ = kMotors;
     require_zero_ = true;
+    hold_ = false;
 }
 
-bool MotorBus::apply(uint16_t sequence, uint16_t enable, bool stop,
-                     const std::array<Target, kMotors> &targets, uint32_t now)
+// Any error while the robot is armed (a motor that faults, goes silent or
+// leaves RUN, a bus that goes off, the host falling silent, or the host asking
+// for it) freezes the targets: every armed motor keeps receiving its last
+// position and gains, without velocity or torque feed-forward, and no stop
+// frame is sent. Cutting the torque would drop the robot; a motor that is
+// really broken protects itself. The freeze stays until the host sends an
+// explicit release (TORQUE OFF) or STOP.
+// While the motors are still being enabled one by one the robot does not carry
+// its weight yet, so there an error cancels the arming.
+void MotorBus::hold()
+{
+    if (selected_ != enabled_) {
+        disarm();
+        return;
+    }
+    for (auto &t : targets_) t.dq = t.tau = 0;
+    hold_ = true;
+}
+
+bool MotorBus::apply(uint16_t sequence, uint16_t enable, bool stop, bool hold_request,
+                     bool release, const std::array<Target, kMotors> &targets, uint32_t now)
 {
     if (!command_fresh(now)) require_zero_ = true;
     if (stop) disarm();  // STOP takes effect even if the command's sequence is rejected.
@@ -222,11 +242,20 @@ bool MotorBus::apply(uint16_t sequence, uint16_t enable, bool stop,
     have_command_ = true;
     command_fresh_ = true;
     accepted_us_ = now;
-    targets_ = targets;
     accepted_sequence_ = sequence;
     if (stop) {
         return true;
     }
+    if (hold_) {
+        // A plain zero command is also what a restarted host sends before it
+        // knows anything, so it does not end the freeze.
+        if (!enable && release) {
+            disarm();
+            require_zero_ = false;
+        }
+        return true;
+    }
+    targets_ = targets;
     if (!enable) {
         if (selected_) disarm();
         require_zero_ = false;
@@ -236,7 +265,11 @@ bool MotorBus::apply(uint16_t sequence, uint16_t enable, bool stop,
         return true;
     }
     if (selected_) {
-        if (selected_ != enable) disarm();
+        if (selected_ != enable) {
+            disarm();
+        } else if (hold_request) {
+            hold();
+        }
         return true;
     }
     if (bus_health() != 0x03) {
@@ -329,16 +362,16 @@ void MotorBus::poll(uint32_t now)
     if (!command_fresh(now)) {
         command_fresh_ = false;
         require_zero_ = true;
-        if (selected_) disarm();
+        if (selected_ && !hold_) hold();
     }
-    if (selected_ && bus_health() != 0x03) disarm();
-    if (selected_) {
+    if (selected_ && !hold_) {
+        // ready() also fails for the six motors of a bus that went off.
         for (std::size_t i = 0; i < joints_.size(); ++i) {
             const auto &m = joints_[i].state;
             if ((selected_ & bit(i)) &&
                 (!ready(i, now) || ((enabled_ & bit(i)) &&
                     (m.mode != rs02::kRun || (validity(joints_[i], now) & Motion) == 0)))) {
-                disarm();
+                hold();
                 break;
             }
         }
@@ -390,7 +423,7 @@ CanBytes MotorBus::scan_report(std::size_t index) const
 
 MotorBus::Status MotorBus::status(uint32_t now) const
 {
-    return {have_command_, command_fresh(now), kAllowMit, require_zero_,
+    return {have_command_, command_fresh(now), kAllowMit, require_zero_, hold_,
             have_command_ ? accepted_sequence_ : uint16_t{0}, enabled_, selected_, bus_health()};
 }
 

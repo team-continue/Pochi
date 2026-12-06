@@ -115,11 +115,13 @@ void SpiLink::run()
             deadline += ((shortfall + config_.period_ns - 1) / config_.period_ns) * config_.period_ns;
         }
     }
-    // Leave with one explicit zero command so the STM disarms immediately.
+    // Stopping the link is an explicit torque-off: leave with one zero command
+    // that also ends a hold. (A link that dies instead leaves the STM holding.)
     {
         std::lock_guard lock(mutex_);
         want_enable_ = 0;
-        arming_ = false;
+        arming_ = hold_ = false;
+        release_ = true;
     }
     exchange(clock_ns(CLOCK_MONOTONIC));
 }
@@ -136,9 +138,9 @@ void SpiLink::exchange(int64_t now_ns)
             deadline_ns_ = 0;
             timeout_latched_ = true;
         }
-        if (timeout_latched_ && want_enable_ != 0) {
-            want_enable_ = 0;
-            arming_ = false;
+        if (timeout_latched_ && want_enable_ != 0 && !hold_) {
+            // The caller went silent: freeze instead of dropping the robot.
+            hold_ = true;
             ++revision_;
         }
         cycle::Command command{};
@@ -155,6 +157,8 @@ void SpiLink::exchange(int64_t now_ns)
         } else {
             command.enable = stop_ ? 0 : want_enable_;
         }
+        command.hold = hold_ && command.enable != 0;
+        command.release = release_ && command.enable == 0;
         cycle::encode_command(tx, command, layout::kJointLimits);
         if (sent_revision_ != revision_) {
             sent_revision_ = revision_;
@@ -229,7 +233,16 @@ uint64_t SpiLink::set_command(const Targets &targets, uint16_t enable)
 {
     std::lock_guard lock(mutex_);
     enable &= cycle::kAll;
-    if (timeout_latched_) enable = 0;
+    if (enable == 0) {
+        if (want_enable_ != 0) release_ = true;  // On to off is a torque-off.
+        hold_ = false;
+    } else if (hold_) {
+        enable = want_enable_;  // Frozen: only torque-off is accepted.
+    } else if (timeout_latched_) {
+        enable = 0;
+    } else {
+        release_ = false;
+    }
     if (enable != want_enable_) {
         arming_ = enable != 0;
         arm_zero_sent_ = false;
@@ -245,7 +258,25 @@ void SpiLink::set_stop(bool stop)
     stop_ = stop;
     if (stop) {
         want_enable_ = 0;
-        arming_ = false;
+        arming_ = hold_ = false;
+        ++revision_;
+    }
+}
+
+void SpiLink::release()
+{
+    std::lock_guard lock(mutex_);
+    want_enable_ = 0;
+    arming_ = hold_ = false;
+    release_ = true;
+    ++revision_;
+}
+
+void SpiLink::request_hold()
+{
+    std::lock_guard lock(mutex_);
+    if (want_enable_ != 0 && !hold_) {
+        hold_ = true;
         ++revision_;
     }
 }

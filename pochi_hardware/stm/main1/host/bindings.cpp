@@ -35,6 +35,7 @@ py::dict to_dict(const State &state)
     out["command_fresh"] = (state.flags & cycle::kCommandFresh) != 0;
     out["allow_mit"] = (state.flags & cycle::kAllowMit) != 0;
     out["require_zero"] = (state.flags & cycle::kRequireZero) != 0;
+    out["hold"] = (state.flags & cycle::kHold) != 0;
     out["scan_build"] = (state.flags & cycle::kScanBuild) != 0;
 
     py::list motors;
@@ -227,6 +228,8 @@ PYBIND11_MODULE(_main1_link, m)
         }, py::arg("targets"), py::arg("enable"),
            "targets: 12 x (q, dq, kp, kd, tau) in CAN-ID order. Returns the command revision.")
         .def("set_stop", &SpiLink::set_stop)
+        .def("request_hold", &SpiLink::request_hold)
+        .def("release", &SpiLink::release)
         .def("set_deadline", &SpiLink::set_deadline)
         .def_property_readonly("timeout_latched", &SpiLink::timeout_latched)
         .def("reset_timeout", &SpiLink::reset_timeout)

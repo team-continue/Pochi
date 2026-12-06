@@ -11,7 +11,7 @@
 // in a CRC32. Motor slots are the CAN node IDs 0..11.
 //
 // Orin -> STM (command)
-//   0  'P' 'C' version flags(bit0 STOP)
+//   0  'P' 'C' version flags(bit0 STOP, bit1 HOLD, bit2 RELEASE)
 //   4  u16 sequence, u16 enable mask, 8 zero bytes
 //   16 12 x 10: i16 q, i16 dq, u16 kp, u16 kd, i16 tau (scaled, see decode)
 //   136 two LED levels; everything up to the CRC is zero
@@ -52,10 +52,14 @@ constexpr uint16_t kAll = (1u << kMotors) - 1;
 constexpr uint8_t kVersion = 5;
 constexpr uint8_t kCommand = 0;
 constexpr uint8_t kState = 0x80;
-constexpr uint8_t kStop = 1;
+// Command flags (byte 3). kHoldRequest freezes the targets of the armed motors;
+// kRelease, with enable = 0, is the explicit torque-off that ends a hold.
+constexpr uint8_t kStop = 1, kHoldRequest = 2, kRelease = 4;
 // State flags (byte 3, below the direction bit).
 constexpr uint8_t kHaveCommand = 1u << 0, kCommandFresh = 1u << 1, kAllowMit = 1u << 2,
-                  kRequireZero = 1u << 3, kImuValid = 1u << 4, kScanBuild = 1u << 5;
+                  kRequireZero = 1u << 3, kImuValid = 1u << 4, kScanBuild = 1u << 5,
+                  // The targets are frozen after an error; see MotorBus::hold.
+                  kHold = 1u << 6;
 constexpr uint16_t kNoAge = 0xffff;
 // Bus block flags.
 constexpr uint8_t kBusErrorPassive = 1, kBusWarning = 2, kBusOff = 4, kBusStarted = 8;
@@ -69,7 +73,7 @@ using LedLevels = std::array<uint8_t, 2>;
 struct Command {
     uint16_t sequence = 0;
     uint16_t enable = 0;
-    bool stop = false;
+    bool stop = false, hold = false, release = false;
     std::array<motor::Target, kMotors> targets{};
     LedLevels leds{};
 };
@@ -146,7 +150,10 @@ inline void encode_command(Frame &frame, const Command &command,
                            const std::array<float, kMotors> &limits)
 {
     frame.fill(0);
-    header(frame, kCommand, command.stop ? kStop : 0, command.sequence);
+    header(frame, kCommand,
+           static_cast<uint8_t>((command.stop ? kStop : 0) | (command.hold ? kHoldRequest : 0) |
+                                (command.release ? kRelease : 0)),
+           command.sequence);
     le::put16(frame.data() + 6, command.enable);
     for (std::size_t i = 0; i < kMotors; ++i) {
         auto *row = frame.data() + kHeader + i * kTargetBytes;
@@ -168,7 +175,7 @@ inline bool decode(const Frame &frame, Command &output, const std::array<float, 
     const auto flags = p[3];
     const auto mask = le::u16(p + 6);
     if (p[0] != 'P' || p[1] != 'C' || p[2] != kVersion ||
-        (flags & ~kStop) != 0 || (mask & ~kAll) != 0 ||
+        (flags & ~(kStop | kHoldRequest | kRelease)) != 0 || (mask & ~kAll) != 0 ||
         le::u32(p + 8) != 0 || le::u32(p + 12) != 0 || !crc_ok(frame)) {
         return false;
     }
@@ -176,6 +183,8 @@ inline bool decode(const Frame &frame, Command &output, const std::array<float, 
     candidate.sequence = le::u16(p + 4);
     candidate.enable = mask;
     candidate.stop = (flags & kStop) != 0;
+    candidate.hold = (flags & kHoldRequest) != 0;
+    candidate.release = (flags & kRelease) != 0;
     for (std::size_t i = 0; i < kMotors; ++i) {
         const auto *row = p + kHeader + i * kTargetBytes;
         const auto q = le::u16(row), dq = le::u16(row + 2), tau = le::u16(row + 8);

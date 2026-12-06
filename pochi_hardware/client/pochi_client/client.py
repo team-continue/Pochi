@@ -35,7 +35,7 @@ class JointTarget:
 
 
 def open_link(device: str = "/dev/spidev0.0", *, speed_hz: int = 8_000_000,
-              period_s: float = 0.01, rt_priority: int = 40):
+              period_s: float = 0.01, rt_priority: int = 90):
     from . import _main1_link
     return _main1_link.SpiLink(device=device, speed_hz=speed_hz, period_s=period_s,
                                rt_priority=rt_priority)
@@ -49,7 +49,7 @@ class PochiClient:
     """
 
     def __init__(self, link=None, *, device: str = "/dev/spidev0.0",
-                 speed_hz: int = 8_000_000, rt_priority: int = 40,
+                 speed_hz: int = 8_000_000, rt_priority: int = 90,
                  state_timeout: float = 0.25, calibration_path=None) -> None:
         self._link = link
         self._link_options = dict(device=device, speed_hz=speed_hz, rt_priority=rt_priority)
@@ -229,10 +229,22 @@ class PochiClient:
             return self._enable_mask
 
     def disable_all(self) -> None:
+        """Explicit torque-off. Also ends a hold, which nothing else does."""
         with self._lock:
             self._enable_mask = 0
             if self._link is not None:
                 self._push()
+                self._link.release()
+
+    def hold(self) -> None:
+        """Freeze the armed motors on their current targets; torque stays on.
+
+        The STM does the same by itself on any error (motor fault, CAN bus off,
+        50 ms without commands). Only ``disable_all`` or ``emergency_stop`` ends it.
+        """
+        with self._lock:
+            if self._link is not None and self._enable_mask:
+                self._link.request_hold()
 
     def emergency_stop(self) -> None:
         """Latch the firmware STOP flag; nothing can be enabled until cleared."""

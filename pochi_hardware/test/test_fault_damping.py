@@ -1,7 +1,8 @@
 """Fault handling without a robot: host service, control wire and the walk script.
 
-The STM has no damping mode of its own: when a motor faults it turns every
-motor off. What is left on the host is a latch that keeps stiffness at zero.
+On any error while armed the STM freezes the targets and leaves the torque
+alone (HOLD). The host's own fault damping is a latch that keeps stiffness at
+zero; the walk script asks for it when it aborts.
 """
 import asyncio
 import csv
@@ -11,6 +12,9 @@ from pathlib import Path
 import pytest
 
 from fakes import ALL, rig
+from pochi_client import PochiClient
+from pochi_client.sim_link import SimLink
+from pochi_hardware.web.server import WebControlService
 from pochi_client.control_wire import decode_control_state, encode_control_state, state_snapshot
 import run_walk_hardware as walk
 from test_walk_v19 import args
@@ -41,7 +45,7 @@ def test_abort_latches_zero_stiffness_and_never_rearms():
     assert link.want_enable == ALL
 
 
-def test_motor_fault_makes_the_stm_drop_torque_and_the_service_follows():
+def test_firmware_that_disarmed_while_arming_is_followed_by_the_service():
     link, client, service = running()
     assert service.snapshot()['torqueEnabled']
     link.show(active=False, rearm=True)
@@ -75,13 +79,87 @@ def test_latch_propagates_to_binary_and_browser_and_stop_wins():
     assert link.stop_flag
 
 
-def test_control_timeout_still_disables_fault_damping():
+def test_control_timeout_holds_instead_of_cutting_torque():
     link, client, service = running()
     service.enter_fault_damping()
     service.control_owner = object()
     service.control_received_at = 0
     service.check_control_timeout()
-    assert link.want_enable == 0 and not service.torque_enabled
+    assert link.want_enable == ALL and link.want_hold and service.torque_enabled
+
+
+def simulated():
+    """Like ``running``, but the link simulates the firmware instead of a script."""
+    link = SimLink()
+    client = PochiClient(link)
+    link.step()
+    service = WebControlService(client)
+    service.enable_all()
+    link.step()
+    assert client.latest_state().enabled_mask == ALL
+    return link, client, service
+
+
+@pytest.mark.parametrize('failure', ['fault', 'silent', 'bus'])
+def test_any_error_freezes_the_targets_and_keeps_the_torque(failure):
+    link, client, service = simulated()
+    service.set_targets([0.2] * 12)
+    link.step()
+    if failure == 'fault':
+        link.faults[6] = 0x20002
+    elif failure == 'silent':
+        link.connected[6] = False
+    else:
+        link.bus_off[1] = True
+    link.step()
+    state = client.latest_state()
+    assert state.hold and state.enabled_mask == ALL and state.selected_mask == ALL
+    # The other motors stay where they were told to be; new targets are ignored.
+    service.set_targets([0.5] * 12)
+    link.step()
+    state = client.latest_state()
+    assert state.hold and state.motors[0].position_rad == pytest.approx(0.2)
+    snapshot = service.snapshot()
+    assert snapshot['hold'] and snapshot['safetyState'] == 'HOLD' and snapshot['torqueEnabled']
+    assert not snapshot['canEnableTorque']
+    with pytest.raises(ValueError, match='holding'):
+        service.enable_all()
+    binary = state_snapshot(*decode_control_state(encode_control_state(state, {})))
+    assert binary['hold'] and binary['safetyState'] == 'HOLD' and not binary['canEnableTorque']
+    # Clearing the error does not end the hold; TORQUE OFF does.
+    link.faults[6] = 0; link.connected[6] = True; link.bus_off[1] = False
+    link.step()
+    assert client.latest_state().hold
+    service.handle_message(dict(type='torque', enabled=False))
+    link.step()
+    state = client.latest_state()
+    assert not state.hold and state.enabled_mask == 0 and not service.snapshot()['hold']
+
+
+def test_a_restarted_host_does_not_end_a_hold():
+    link, client, service = simulated()
+    client.hold()
+    link.step()
+    assert client.latest_state().hold
+    # What a new process sends before anyone asked for anything: plain zeros.
+    link.want_enable, link.want_hold, link.want_release = 0, False, False
+    link.set_command([(0.0,) * 5] * 12, 0)
+    link.step()
+    state = client.latest_state()
+    assert state.hold and state.enabled_mask == ALL
+    client.disable_all()
+    link.step()
+    assert not client.latest_state().hold and client.latest_state().enabled_mask == 0
+
+
+def test_emergency_stop_ends_a_hold():
+    link, client, service = simulated()
+    client.hold()
+    link.step()
+    service.handle_message(dict(type='emergencyStop'))
+    link.step()
+    state = client.latest_state()
+    assert not state.hold and state.enabled_mask == 0
 
 
 @pytest.mark.parametrize('failure', [None, 'stale', 'csv'])

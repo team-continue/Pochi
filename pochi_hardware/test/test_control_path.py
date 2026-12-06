@@ -103,9 +103,13 @@ def test_control_ownership_stops_with_gui_present_and_blocks_gui_writers():
     with pytest.raises(ValueError): service.handle_message(dict(type="torque", enabled=True))
     service.handle_message(dict(type="torque", enabled=True), controller=True)
     assert link.want_enable == ALL and link.deadline_ns > time.monotonic_ns()
+    # A controller that leaves freezes the targets; the torque stays on until
+    # someone turns it off.
     service.release_control(owner)
-    assert link.want_enable == 0 and not service.torque_enabled and service.browser_count == 1
-    assert link.deadline_ns == 0
+    assert link.want_enable == ALL and link.want_hold and service.browser_count == 1
+    assert link.deadline_ns == 0 and service.control_owner is None
+    service.handle_message(dict(type="torque", enabled=False))
+    assert link.want_enable == 0 and link.want_release and not service.torque_enabled
 
 
 def test_gui_stop_available_and_binary_targets_never_rearm():
@@ -118,11 +122,11 @@ def test_gui_stop_available_and_binary_targets_never_rearm():
     assert link.stop_flag
 
 
-def test_timeout_disables_and_arm_heartbeat_extends_deadline():
+def test_timeout_holds_and_arm_heartbeat_extends_deadline():
     link, client, service = rig(); service.acquire_control(object())
     service.enable_all(); service.control_received_at = time.monotonic() - CONTROL_TIMEOUT_S - .01
     service.check_control_timeout()
-    assert link.want_enable == 0 and not service.torque_enabled
+    assert link.want_enable == ALL and link.want_hold and service.torque_enabled
     service.handle_message(dict(type="controlHeartbeat"), controller=True)
     assert link.deadline_ns > time.monotonic_ns()
 
@@ -153,7 +157,17 @@ def test_first_echo_trace_and_link_deadline():
     # The deadline is enforced by the link even if nothing calls the client again.
     client.set_control_deadline(time.monotonic_ns()-1)
     link.step()
-    assert client.control_timeout_latched and client.latest_state().enabled_mask == 0
+    state = client.latest_state()
+    assert client.control_timeout_latched and state.enabled_mask == ALL and state.hold
+    # Frozen: new targets are ignored until the torque is turned off.
+    client.command([JointTarget(position_rad=1.0)] * 12, range(12))
+    link.step()
+    assert [m.position_rad for m in client.latest_state().motors] == pytest.approx(
+        [i*.01 for i in range(12)])
+    client.disable_all()
+    link.step()
+    state = client.latest_state()
+    assert state.enabled_mask == 0 and not state.hold
 
 
 def test_async_csv_slow_disk_does_not_block_control_and_reports_drops():

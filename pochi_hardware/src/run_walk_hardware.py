@@ -768,7 +768,7 @@ async def _abort_damping_loop(link, args, motor_ids, reason, *, keys=None,
     """Keep the controller and diagnostics alive after abort; q is the only action.
 
     Motor survival / no-reenable are enforced independently by the STM firmware. Loss of
-    this control link still invokes the existing torque-off watchdogs.
+    this control link makes the server ask the STM to hold the targets.
     """
     loop = asyncio.get_running_loop()
     own_keys = keys is None
@@ -919,8 +919,11 @@ async def _walk_loop(
     try:
         with _raw_terminal():
             while True:
-                if link.fresh_snapshot().get("faultDamping", False):
+                snapshot = link.fresh_snapshot()
+                if snapshot.get("faultDamping", False):
                     raise RuntimeError("firmware entered fault damping")
+                if snapshot.get("hold", False):
+                    raise RuntimeError("the STM is holding the targets after an error")
                 if web_joystick:
                     web_joystick.poll()
                     if web_joystick.changed:
@@ -1371,6 +1374,8 @@ async def _standup_loop(link, args, motor_ids, limits, start, standup_cfg, gamep
         snapshot = link.fresh_snapshot()
         if snapshot.get("faultDamping", False):
             raise RuntimeError("firmware entered fault damping during stand-up")
+        if snapshot.get("hold", False):
+            raise RuntimeError("the STM is holding the targets after an error")
         measured = measured_positions(snapshot, motor_ids)
         if damping:
             if not snapshot.get("allTorqueEnabled", False):

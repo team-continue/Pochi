@@ -23,7 +23,7 @@ bool near(float a, float b, float tolerance) { return std::abs(a - b) <= toleran
 // The arming rules of MotorBus::apply that the link depends on.
 struct FakeStm final : Transport {
     bool allow_mit = true, corrupt = false, fail = false;
-    bool have_command = false, require_zero = true;
+    bool have_command = false, require_zero = true, hold = false;
     uint16_t accepted = 0, selected = 0, state_sequence = 0;
     std::vector<cycle::Command> received;
     cycle::Frame next{};
@@ -35,7 +35,8 @@ struct FakeStm final : Transport {
         next.fill(0);
         const uint8_t flags = (have_command ? cycle::kHaveCommand | cycle::kCommandFresh : 0) |
                               (allow_mit ? cycle::kAllowMit : 0) |
-                              (require_zero ? cycle::kRequireZero : 0);
+                              (require_zero ? cycle::kRequireZero : 0) |
+                              (hold ? cycle::kHold : 0);
         cycle::state_header(next, flags, ++state_sequence, accepted, 1000u * state_sequence,
                             selected, selected);
         for (std::size_t slot = 0; slot < cycle::kMotors; ++slot) {
@@ -81,9 +82,17 @@ struct FakeStm final : Transport {
         received.push_back(command);
         have_command = true;
         accepted = command.sequence;
-        if (command.stop || !command.enable) {
+        if (hold && !command.stop) {
+            if (!command.enable && command.release) {
+                selected = 0;
+                hold = require_zero = false;
+            }
+        } else if (command.stop || !command.enable) {
             selected = 0;
+            hold = false;
             require_zero = command.stop;
+        } else if (command.hold && selected == command.enable) {
+            hold = true;
         } else if (allow_mit && !require_zero) {
             if (selected != 0 && selected != command.enable) {
                 selected = 0;
@@ -211,16 +220,26 @@ void test_arming_and_echo()
     CHECK(stm.received.back().stop && stm.received.back().enable == 0 && link.requested_enable() == 0);
     link.set_stop(false);
 
-    // Deadline: enable drops to zero and stays there until reset.
+    // Deadline: the mask stays, the hold flag is added, and nothing but an
+    // explicit torque-off (zero command with the release flag) ends it.
     link.set_command(targets(0), cycle::kAll);
     for (int i = 0; i < 4; ++i) link.step(now++);
-    CHECK(stm.selected == cycle::kAll);
+    CHECK(stm.selected == cycle::kAll && !stm.received.back().hold);
     link.set_deadline(now + 1);
     link.step(now++);
     link.step(now++);
     CHECK(stm.received.back().enable == cycle::kAll && !link.timeout_latched());
     link.step(now++);
-    CHECK(stm.received.back().enable == 0 && link.timeout_latched() && stm.selected == 0);
+    CHECK(stm.received.back().enable == cycle::kAll && stm.received.back().hold);
+    CHECK(link.timeout_latched() && stm.selected == cycle::kAll && stm.hold);
+    link.set_command(targets(0), 0x007);  // No new mask while frozen.
+    link.step(now++);
+    CHECK(stm.received.back().enable == cycle::kAll && stm.received.back().hold && stm.hold);
+    link.set_command(targets(0), 0);
+    link.step(now++);
+    CHECK(stm.received.back().enable == 0 && stm.received.back().release && !stm.hold);
+    CHECK(stm.selected == 0);
+    // The timeout latch still refuses torque until the server resets it.
     link.set_command(targets(0), cycle::kAll);
     for (int i = 0; i < 4; ++i) link.step(now++);
     CHECK(stm.received.back().enable == 0 && link.requested_enable() == 0);
@@ -228,6 +247,33 @@ void test_arming_and_echo()
     link.set_command(targets(0), cycle::kAll);
     for (int i = 0; i < 4; ++i) link.step(now++);
     CHECK(stm.selected == cycle::kAll);
+
+    // A hold on request; a link that was only just started cannot end one.
+    link.request_hold();
+    link.step(now++);
+    CHECK(stm.received.back().hold && stm.hold);
+    {
+        auto fresh_stm = std::make_unique<FakeStm>();
+        auto &held = *fresh_stm;
+        held.have_command = held.hold = true;
+        held.selected = cycle::kAll;
+        held.require_zero = false;
+        SpiLink fresh(std::move(fresh_stm));
+        for (int i = 0; i < 3; ++i) fresh.step(i + 1);
+        CHECK(held.received.back().enable == 0 && !held.received.back().release);
+        CHECK(held.hold && held.selected == cycle::kAll);
+        fresh.set_command(targets(0), 0);  // What a client sends when it starts.
+        fresh.step(9);
+        CHECK(!held.received.back().release && held.hold);
+        fresh.release();
+        fresh.step(10);
+        CHECK(held.received.back().release && !held.hold && held.selected == 0);
+    }
+    link.set_command(targets(0), 0);
+    link.step(now++);
+    link.set_command(targets(0), cycle::kAll);
+    for (int i = 0; i < 4; ++i) link.step(now++);
+    CHECK(stm.selected == cycle::kAll && !stm.hold);
 
     // Errors never replace the last good state.
     const auto before = link.stats();

@@ -27,8 +27,8 @@ IMU = struct.Struct("<11fI")                # quat wxyz, gyro xyz, accel xyz, ag
 PAYLOAD_BYTES = ROBOT.size + 12 * MOTOR.size + IMU.size
 STATE_BYTES = STATE.size + PAYLOAD_BYTES
 
-READY, TORQUE_ACTIVE, REARM_REQUIRED, ALLOW_MIT, FAULT_DAMPING, IMU_CONNECTED = (
-    1 << n for n in range(6))
+READY, TORQUE_ACTIVE, REARM_REQUIRED, ALLOW_MIT, FAULT_DAMPING, IMU_CONNECTED, HOLD = (
+    1 << n for n in range(7))
 MOTOR_CONNECTED, MOTOR_SELECTED, MOTOR_ENABLED, MOTOR_FAULT = (1 << n for n in range(4))
 
 
@@ -67,7 +67,7 @@ def encode_control_state(state, trace, *, targets=None, kp=0.0, kd=0.0, fault_da
     flags = ((READY if state.ready else 0) | (TORQUE_ACTIVE if state.torque_active else 0)
              | (REARM_REQUIRED if state.rearm_required else 0)
              | (ALLOW_MIT if state.allow_mit else 0) | (FAULT_DAMPING if fault_damping else 0)
-             | (IMU_CONNECTED if state.imu.connected else 0))
+             | (IMU_CONNECTED if state.imu.connected else 0) | (HOLD if state.hold else 0))
     parts = [STATE.pack(b"PSTA", STATE_VERSION, trace.get("sequence", 0),
                         *(trace.get(k, 0) for k in TRACE_KEYS), state.received_ns, sent_ns),
              ROBOT.pack(state.sequence & 0xffffffff, state.stm_time_us & 0xffffffff, flags,
@@ -119,7 +119,8 @@ def state_snapshot(payload, trace):
     """Hardware-control subset of the browser schema, preserving safety fields."""
     flags = payload["flags"]
     fault_damping = bool(flags & FAULT_DAMPING)
-    ready = bool(flags & READY) and bool(flags & ALLOW_MIT) and not fault_damping
+    hold = bool(flags & HOLD)
+    ready = bool(flags & READY) and bool(flags & ALLOW_MIT) and not fault_damping and not hold
     torque_active = bool(flags & TORQUE_ACTIVE)
     age_ms = max(0., (trace["server_sent_ns"] - trace["state_rx_ns"]) / 1e6)
     connected = age_ms <= 250
@@ -165,7 +166,8 @@ def state_snapshot(payload, trace):
                             "accelerationX", "accelerationY", "accelerationZ"), (*q, *gyro, *accel)):
         imu_data[name] = finite(value)
     rearm = bool(flags & REARM_REQUIRED)
-    safety = ("FAULT DAMPING" if fault_damping else "MIT ACTIVE" if torque_active
+    safety = ("HOLD" if hold else "FAULT DAMPING" if fault_damping
+              else "MIT ACTIVE" if torque_active
               else "FIRMWARE TORQUE LOCKED" if not flags & ALLOW_MIT
               else "READY / TORQUE OFF" if ready and rearm else "READY" if ready
               else "WAITING FOR MOTORS")
@@ -173,6 +175,6 @@ def state_snapshot(payload, trace):
         type="state", connected=connected, connectedCount=connected_count, expectedCount=12,
         canEnableTorque=connected and ready and not unavailable, unavailableMotorIds=unavailable,
         torqueEnabled=torque_active, activeTorqueCount=active, requestedTorqueCount=requested,
-        allTorqueEnabled=active == 12, safetyState=safety, faultDamping=fault_damping,
+        allTorqueEnabled=active == 12, safetyState=safety, faultDamping=fault_damping, hold=hold,
         rearmRequired=rearm, stateAgeMs=age_ms, stateSequence=payload["sequence"],
         stmTimestampUs=payload["stm_time_us"], motors=motors, imu=imu_data, controlTiming=trace)

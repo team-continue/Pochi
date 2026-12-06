@@ -37,7 +37,8 @@ void CyclicLink::poll(MotorBus &motors, const ImuAttitude &attitude, const Power
             ++rejected_;
         } else {
             if (command.stop) leds_ = {};  // Also honor STOP with a rejected sequence.
-            if (!motors.apply(command.sequence, command.enable, command.stop, command.targets,
+            if (!motors.apply(command.sequence, command.enable, command.stop, command.hold,
+                              command.release, command.targets,
                               TIM5->CNT)) {
                 ++rejected_;
             } else if (!command.stop) {
@@ -59,7 +60,8 @@ void CyclicLink::prepare_state(cycle::Frame &frame, MotorBus &motors, const ImuA
     uint8_t flags = (status.have_command ? cycle::kHaveCommand : 0) |
                     (status.command_fresh ? cycle::kCommandFresh : 0) |
                     (status.allow_mit ? cycle::kAllowMit : 0) |
-                    (status.require_zero ? cycle::kRequireZero : 0);
+                    (status.require_zero ? cycle::kRequireZero : 0) |
+                    (status.hold ? cycle::kHold : 0);
 #ifdef MAIN1_CAN_SCAN
     flags |= cycle::kScanBuild;
 #endif

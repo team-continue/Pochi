@@ -18,6 +18,8 @@
 #   4. STM32CubeProgrammer CLI for tools/flash_orin.sh. The "Linux Arm" .deb
 #      must be downloaded from st.com by hand; installing it accepts ST's
 #      SLA0048 licence, so it only runs with --accept-st-sla0048.
+#   5. Realtime priority limit (LimitRTPRIO=99) for the user services, so the
+#      SPI thread of pochi-web-api.service can run as SCHED_FIFO.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -156,6 +158,22 @@ else
     printf 'A\n' | sudo dpkg -i "$cubeprog_deb" >/dev/null
     command -v STM32_Programmer_CLI >/dev/null || { echo "setup_orin: CubeProgrammer install failed" >&2; exit 1; }
     say "installed STM32CubeProgrammer CLI"
+fi
+
+# 5. Realtime priority for the SPI thread of pochi-web-api.service. The thread
+#    asks for SCHED_FIFO; without this limit the request is refused and the
+#    100 Hz exchange competes with everything else on the Orin.
+RTPRIO_DROPIN=/etc/systemd/system/user@.service.d/pochi-rtprio.conf
+if [[ -f $RTPRIO_DROPIN ]]; then
+    say "realtime priority limit already set"
+else
+    sudo install -d -m 755 "$(dirname "$RTPRIO_DROPIN")"
+    printf '[Service]\nLimitRTPRIO=99\n' | sudo tee "$RTPRIO_DROPIN" >/dev/null
+    sudo systemctl daemon-reload
+    # Also for the user manager that is already running, so no reboot is needed.
+    manager=$(systemctl show "user@$(id -u "$TARGET_USER").service" -p MainPID --value 2>/dev/null || true)
+    [[ -n $manager && $manager != 0 ]] && sudo prlimit --pid "$manager" --rtprio=99:99
+    say "realtime priority limit set (restart pochi-web-api.service to use it)"
 fi
 
 if systemctl is-active --quiet nvgetty 2>/dev/null; then

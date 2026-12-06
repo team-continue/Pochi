@@ -70,6 +70,14 @@ int main()
     encode_command(frame, sent, layout::kJointLimits);
     assert(decode_pochi(frame, command) && command.stop);
     sent.stop = false;
+    sent.hold = true;
+    cycle::encode_command(frame, sent, layout::kJointLimits);
+    assert(decode_pochi(frame, command) && command.hold && !command.release && !command.stop);
+    sent.hold = false;
+    sent.release = true;
+    cycle::encode_command(frame, sent, layout::kJointLimits);
+    assert(decode_pochi(frame, command) && command.release && !command.hold);
+    sent.release = false;
     encode_command(frame, sent, layout::kJointLimits);
 
     const auto rejected = [&](std::size_t index, uint8_t value, bool refresh_crc) {
@@ -82,7 +90,7 @@ int main()
     assert(rejected(kLedOffset, 1, false));       // LED bytes are covered by the CRC
     assert(rejected(2, kVersion - 1, true));      // older protocol version
     assert(rejected(3, kState, true));            // a state frame is not a command
-    assert(rejected(3, 2, true));                 // unknown command flag
+    assert(rejected(3, 8, true));                 // unknown command flag
     assert(rejected(7, 0x1a, true));              // enable bit above motor 11
     assert(rejected(9, 1, true));                 // reserved header bytes
     assert(rejected(kLedOffset + 2, 1, true));    // reserved tail bytes

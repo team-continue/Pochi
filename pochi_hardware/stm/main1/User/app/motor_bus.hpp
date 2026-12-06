@@ -10,7 +10,7 @@ namespace main1 {
 class MotorBus {
 public:
     struct Status {
-        bool have_command, command_fresh, allow_mit, require_zero;
+        bool have_command, command_fresh, allow_mit, require_zero, hold;
         uint16_t accepted_sequence, enabled, selected, healthy_buses;
     };
 
@@ -18,7 +18,7 @@ public:
 
     void begin();
     void poll(uint32_t now);
-    bool apply(uint16_t sequence, uint16_t enable, bool stop,
+    bool apply(uint16_t sequence, uint16_t enable, bool stop, bool hold, bool release,
                const std::array<motor::Target, layout::kMotors> &targets, uint32_t now);
     Status status(uint32_t now) const;
     // A copy with `valid` and `slow_valid` reduced to what is still fresh.
@@ -52,6 +52,8 @@ private:
     uint16_t bus_health() const;
     bool ready(std::size_t index, uint32_t now) const;
     void disarm();
+    // Freeze the targets of the armed motors; the torque state is left alone.
+    void hold();
     void service_joint(std::size_t index, uint32_t now);
     void next_enable(uint32_t now);
     const std::array<FDCAN_HandleTypeDef *, layout::kMotorBuses> buses_;
@@ -66,6 +68,7 @@ private:
     std::size_t enabling_ = layout::kMotors;
     uint8_t attempts_ = 0;
     bool have_command_ = false, command_fresh_ = false, require_zero_ = true, preloaded_ = false;
+    bool hold_ = false;
 #ifdef MAIN1_CAN_SCAN
     struct Scan {
         std::array<uint8_t, 16> seen{};

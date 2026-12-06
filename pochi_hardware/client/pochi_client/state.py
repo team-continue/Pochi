@@ -173,6 +173,7 @@ class RobotState:
     command_fresh: bool = False
     allow_mit: bool = False          # the firmware was built with MAIN1_ALLOW_MIT
     rearm_required: bool = True      # the STM wants a zero command before arming
+    hold: bool = False               # the STM froze the targets after an error
     enabled_mask: int = 0
     selected_mask: int = 0
     motors: tuple[MotorState, ...] = ()
@@ -239,6 +240,7 @@ def from_wire(wire: dict) -> RobotState:
         received_ns=wire.get("received_ns", 0), accepted_command=wire["accepted_command"],
         have_command=wire["have_command"], command_fresh=wire["command_fresh"],
         allow_mit=wire["allow_mit"], rearm_required=wire["require_zero"],
+        hold=wire.get("hold", False),
         enabled_mask=wire["enabled_mask"], selected_mask=wire["selected_mask"],
         motors=motors, imu=imu, buses=buses, power=power,
         rejected_commands=c["rejected"], transport_errors=c["transport_errors"],

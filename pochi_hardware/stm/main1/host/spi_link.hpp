@@ -73,8 +73,15 @@ public:
     uint64_t set_command(const Targets &targets, uint16_t enable);
     // Latched STOP: every frame carries the firmware STOP flag until cleared.
     void set_stop(bool stop);
-    // After this CLOCK_MONOTONIC time the link forces enable = 0 and latches
-    // the timeout, even if the caller is stuck. 0 disables the deadline.
+    // Ask the firmware to freeze the targets of the armed motors (see
+    // MotorBus::hold). Nothing but set_command(.., 0) or STOP ends it.
+    void request_hold();
+    // Explicit torque-off: enable = 0 with the release flag, which also ends a
+    // hold that an earlier link (or the firmware itself) started.
+    void release();
+    // After this CLOCK_MONOTONIC time the link requests a hold and latches the
+    // timeout, even if the caller is stuck. 0 disables the deadline. Once the
+    // torque is off, the latch keeps it off until reset_timeout().
     void set_deadline(int64_t deadline_ns);
     bool timeout_latched() const;
     void reset_timeout();
@@ -110,6 +117,9 @@ private:
     uint16_t want_enable_ = 0;
     bool stop_ = false, arming_ = false, timeout_latched_ = false;
     bool arm_zero_sent_ = false;
+    // hold_: a hold was requested. release_: the caller turned the torque off,
+    // which a zero command from a link that was only just started is not.
+    bool hold_ = false, release_ = false;
     uint16_t arm_zero_sequence_ = 0;
     int64_t deadline_ns_ = 0;
     uint64_t revision_ = 0, sent_revision_ = 0;

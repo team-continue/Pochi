@@ -27,12 +27,15 @@ class SimLink:
         self.power_present = True
         self.offsets_ = [0.0] * MOTORS
         self.targets = [(0.0, 0.0, 0.0, 0.0, 0.0)] * MOTORS
+        self.held_targets = list(self.targets)   # what the armed motors follow
         self.want_enable = 0
         self.stop_flag = False
         self.deadline_ns = 0
         self.timeout_latched_ = False
         self.selected = self.enabled = 0
         self.require_zero = True
+        self.hold = False                     # firmware latch
+        self.want_hold = self.want_release = False
         self.sequence = 0
         self.revision = 0
         self.sent_revision = 0
@@ -70,15 +73,40 @@ class SimLink:
             if len(targets) != MOTORS or any(len(row) != 5 for row in targets):
                 raise ValueError("expected 12 targets")
             self.targets = targets
-            self.want_enable = 0 if self.timeout_latched_ else enable & ALL
+            enable &= ALL
+            if not enable:
+                if self.want_enable:
+                    self.want_release = True
+                self.want_hold = False
+            elif self.want_hold:
+                enable = self.want_enable
+            elif self.timeout_latched_:
+                enable = 0
+            else:
+                self.want_release = False
+            self.want_enable = enable
             self.revision += 1
             return self.revision
+
+    def request_hold(self):
+        with self._lock:
+            if self.want_enable and not self.want_hold:
+                self.want_hold = True
+                self.revision += 1
+
+    def release(self):
+        with self._lock:
+            self.want_enable = 0
+            self.want_hold = False
+            self.want_release = True
+            self.revision += 1
 
     def set_stop(self, stop):
         with self._lock:
             self.stop_flag = bool(stop)
             if stop:
                 self.want_enable = 0
+                self.want_hold = False
                 self.revision += 1
 
     def set_deadline(self, deadline_ns):
@@ -138,21 +166,29 @@ class SimLink:
             if self.deadline_ns and now_ns > self.deadline_ns:
                 self.deadline_ns = 0
                 self.timeout_latched_ = True
-            if self.timeout_latched_ and self.want_enable:
-                self.want_enable = 0
+            if self.timeout_latched_ and self.want_enable and not self.want_hold:
+                self.want_hold = True
                 self.revision += 1
             enable = 0 if self.stop_flag else self.want_enable
             healthy = not (self.bus_off[0] or self.bus_off[1])
             if self.stop_flag:
                 self.selected = self.enabled = 0
+                self.hold = False
                 self.require_zero = True
+            elif self.hold:
+                # Frozen: only the explicit torque-off ends it.
+                if not enable and self.want_release:
+                    self.selected = self.enabled = 0
+                    self.hold = self.require_zero = False
             elif not enable:
                 self.selected = self.enabled = 0
                 self.require_zero = False
             elif self.selected and self.selected != enable:
                 self.selected = self.enabled = 0
                 self.require_zero = True
-            elif not self.selected:
+            elif self.selected:
+                self.hold = self.want_hold
+            else:
                 # The C++ link sends the zero command for us before a new mask.
                 ready = all(self.connected[i] and not self.faults[i]
                             for i in range(MOTORS) if enable >> i & 1)
@@ -161,14 +197,17 @@ class SimLink:
                     self.require_zero = False
                 else:
                     self.require_zero = True
-            if self.selected and (not healthy or any(
-                    (not self.connected[i] or self.faults[i]) for i in range(MOTORS)
-                    if self.selected >> i & 1)):
-                self.selected = self.enabled = 0
-                self.require_zero = True
+            # Like the firmware: an error while armed freezes the targets and
+            # leaves the torque alone.
+            if self.selected and not self.hold and any(
+                    not self.connected[i] or self.faults[i] or self.bus_off[(i // 3) % 2]
+                    for i in range(MOTORS) if self.selected >> i & 1):
+                self.hold = True
+            if self.selected and not self.hold:
+                self.held_targets = list(self.targets)
             for i in range(MOTORS):
-                if self.enabled >> i & 1:
-                    self.positions[i] = self.targets[i][0] + self.offsets_[i]
+                if self.enabled >> i & 1 and self.connected[i] and not self.faults[i]:
+                    self.positions[i] = self.held_targets[i][0] + self.offsets_[i]
             self.sequence += 1
             if self.sent_revision != self.revision:
                 self.sent_revision = self.revision
@@ -210,7 +249,8 @@ class SimLink:
             sequence=self.sequence & 0xffff, accepted_command=self.sequence & 0xffff,
             stm_time_us=(now_ns // 1000) & 0xffffffff, enabled_mask=self.enabled,
             selected_mask=self.selected, have_command=True, command_fresh=True,
-            allow_mit=self.allow_mit, require_zero=self.require_zero, scan_build=False,
+            allow_mit=self.allow_mit, require_zero=self.require_zero,
+            hold=self.hold, scan_build=False,
             motors=motors,
             imu=dict(valid=True, timestamp_us=(now_ns // 1000) & 0xffffffff,
                      quaternion=[1.0, 0.0, 0.0, 0.0], gyro=[0.0, 0.0, 0.0],

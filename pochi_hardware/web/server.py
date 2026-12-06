@@ -117,9 +117,10 @@ class WebControlService:
         self.client.set_control_deadline(time.monotonic_ns() + int(CONTROL_TIMEOUT_S * 1e9))
 
     def release_control(self, owner: object) -> None:
-        # A GUI connection must never keep a departed controller's torque on.
+        # The departed controller's targets are frozen; the GUI can turn the
+        # torque off, but nothing takes over the motion.
         if self.control_owner is owner:
-            self.disable_all()
+            self.hold_all()
             with self._lock:
                 self.control_owner = None
                 self.control_revision = None
@@ -129,7 +130,7 @@ class WebControlService:
         if (self.control_owner is not None and self.torque_enabled
                 and (self.client.control_timeout_latched
                      or time.monotonic() - self.control_received_at > CONTROL_TIMEOUT_S)):
-            self.disable_all()
+            self.hold_all()
 
     def _push(self, *, trace=None):
         """Send the twelve targets, the shared gains and the requested motors.
@@ -179,7 +180,7 @@ class WebControlService:
             self.browser_count = max(0, self.browser_count - 1)
             should_disable = self.browser_count == 0 and self.control_owner is None
         if should_disable:
-            self.disable_all()
+            self.hold_all()
 
     def unavailable_motor_ids(self, motor_ids: set[int] | None = None) -> list[int]:
         state = self.client.latest_state()
@@ -202,6 +203,22 @@ class WebControlService:
             )
         ]
 
+    @staticmethod
+    def _require_not_held(state) -> None:
+        if state is not None and state.hold:
+            raise ValueError("the STM is holding the targets after an error; "
+                             "turn all torque OFF before rearming")
+
+    def hold_all(self) -> None:
+        """Freeze the targets where a watchdog used to cut the torque.
+
+        A controller that went away or a browser that closed must not drop the
+        robot; the STM keeps the last position and gains until TORQUE OFF.
+        """
+        with self._lock:
+            if self.torque_enabled:
+                self.client.hold()
+
     def _require_armable(self, state) -> None:
         if state is None or not self.client.connected:
             raise ValueError("no data from the STM; check the SPI link before enabling torque")
@@ -215,6 +232,7 @@ class WebControlService:
         if self.fault_damping:
             raise ValueError("fault damping is latched; turn all torque OFF before rearming")
         state = self.client.latest_state()
+        self._require_not_held(state)
         self._require_armable(state)
         unavailable = self.unavailable_motor_ids()
         if unavailable:
@@ -250,6 +268,8 @@ class WebControlService:
     def set_motor_enabled(self, motor_id: int, enabled: bool) -> None:
         if enabled and self.fault_damping:
             raise ValueError("fault damping is latched; turn all torque OFF before rearming")
+        if enabled:
+            self._require_not_held(self.client.latest_state())
         if isinstance(motor_id, bool) or motor_id not in JOINT_BY_ID:
             raise ValueError("motorId must be an integer from 0 through 11")
 
@@ -330,9 +350,9 @@ class WebControlService:
     def enter_fault_damping(self, state=None) -> None:
         """Latch zero stiffness and pure damping on the requested motors; never re-enable.
 
-        The set of requested motors is left alone: the STM disarms every motor
-        by itself when one of them faults, and changing the set would make it
-        drop and re-arm the survivors.
+        The set of requested motors is left alone: changing it would make the
+        STM disarm. While the STM holds (its own reaction to an error) it
+        ignores these targets too.
         """
         state = self.client.latest_state() if state is None else state
         with self._lock:
@@ -491,8 +511,11 @@ class WebControlService:
         allow_mit = state is not None and state.allow_mit
         rearm_required = state is None or state.rearm_required
         torque_active = state is not None and state.torque_active
+        held = state is not None and state.hold
         if state is None or not self.client.connected:
             safety_state = "NO DATA"
+        elif state.hold:
+            safety_state = "HOLD"
         elif self.fault_damping:
             safety_state = "FAULT DAMPING"
         elif torque_active:
@@ -637,9 +660,11 @@ class WebControlService:
             "connectedCount": connected_count,
             "expectedCount": len(JOINTS),
             "canEnableTorque": (not self.fault_damping and not unavailable and self.client.connected
-                                and firmware_ready and allow_mit),
+                                and firmware_ready and allow_mit and not held),
             "firmwareAllowsTorque": allow_mit,
             "faultDamping": self.fault_damping,
+            # The STM froze the targets after an error; only TORQUE OFF ends it.
+            "hold": held,
             "unavailableMotorIds": unavailable,
             "torqueEnabled": torque_active,
             "torqueRequested": torque_requested,
@@ -685,7 +710,7 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        hardware_client.disable_all()
+        # No torque-off here: a restarted server must not end a hold.
         recorder = TelemetryRecorder(Path(__file__).resolve().parents[2] / "logs" / "telemetry" / "main1")
         hardware_client.telemetry_recorder = recorder
         hardware_client.start()
@@ -748,6 +773,7 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
                 "canEnableTorque": snapshot["canEnableTorque"],
                 "safetyState": snapshot["safetyState"],
                 "faultDamping": snapshot["faultDamping"],
+                "hold": snapshot["hold"],
                 "rearmRequired": snapshot["rearmRequired"],
                 "firmwareAllowsTorque": snapshot["firmwareAllowsTorque"],
                 "powerConnected": bool(power.get("connected")),
@@ -783,8 +809,8 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
                             raise ValueError("control messages must be JSON objects")
                         service.handle_message(command, controller=True)
                 except (ValueError, TypeError) as exc:
-                    # Invalid controller input is a stop, never a partial update.
-                    service.disable_all()
+                    # Invalid controller input freezes the targets, never a partial update.
+                    service.hold_all()
                     async with write_lock:
                         await websocket.send_json({"type": "error", "message": str(exc)})
 
@@ -858,7 +884,7 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--device", default="/dev/spidev0.0", help="spidev node of the STM link")
     parser.add_argument("--speed-hz", type=int, default=8_000_000)
-    parser.add_argument("--rt-priority", type=int, default=40,
+    parser.add_argument("--rt-priority", type=int, default=90,
                         help="SCHED_FIFO priority of the SPI thread; 0 keeps the default scheduler")
     parser.add_argument("--sim", action="store_true",
                         help="no robot: answer with a simulated link (GUI and API development)")
