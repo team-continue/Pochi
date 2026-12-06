@@ -352,7 +352,7 @@ cd ~/Pochi
 
 Defaults remain the existing V19 policy, kp=140, kd=1.5, damping kd=3,
 and the existing F710 START damping / pose assignments. The GUI is available
-at http://192.168.201.172:3000; operator stop controls remain on this server.
+at http://<orin-host>:3000; operator stop controls remain on this server.
 
 Per-tick CSV rows are now serialized/flushed by a bounded background writer.
 Explicit stop cleanup disables torque first, then drains CSV; walk ABORT keeps
@@ -402,7 +402,7 @@ are not included in the accepted-command echo as proof of actuation.
 
 ## Pochi Control manual joint-zero calibration
 
-Open `http://192.168.201.172:3000`, then **キャリブレーション**.
+Open `http://<orin-host>:3000`, then **キャリブレーション**.
 With torque OFF, support the body with all feet clear of the floor. All 12 motors
 must have fresh READY feedback, and no walking controller may own `/control`.
 Check the support checkbox and press **開始：ゆっくり伸ばす**. The service first
