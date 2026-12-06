@@ -1,6 +1,6 @@
 {
   "checked_at": "2026-11-15T14:03:03.755669+00:00",
-  "policy": "Prefer Basic while preserving electrical value, minimum voltage and semiconductor function. Approved red 0603 LEDs D1/D4/D9; C1 and R15 enlarged to 0603 with local layout adjustment. User approved D10/D12 C41376401 and D11/D13 C19077535 Preferred Extended TVS; D7/D8 DDZ9699-7 retained. No layout changes for this TVS substitution.",
+  "policy": "Prefer Basic while preserving electrical value, minimum voltage and semiconductor function. Approved red 0603 LEDs D1/D4/D9; C1 and R15 enlarged to 0603 with local layout adjustment. User approved D10/D12 C41376401 and D11/D13 C19077535 Preferred Extended TVS; D7/D8 DDZ9699-7 retained. No layout changes for this TVS substitution. User approved R9/R12/R13/R14 enlargement to Basic C17437, 120 ohm 0805 125mW.",
   "parts": {
     "C1525": {
       "manufacturer": "Samsung Electro-Mechanics",
@@ -87,23 +87,6 @@
         "Voltage Rating": "10V",
         "Tolerance": "±20%",
         "Capacitance": "22uF"
-      }
-    },
-    "C76695": {
-      "manufacturer": "TDK",
-      "mpn": "C5750X7R2A475KT0L0U",
-      "package": "2220",
-      "class": "Extended",
-      "plugin_catalog_class": "Extended",
-      "stock_snapshot": 303,
-      "datasheet": "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2304140030_TDK-C5750X7R2A475KT0L0U_C76695.pdf",
-      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C76695",
-      "product_url": "https://jlcpcb.com/partdetail/C76695",
-      "attributes": {
-        "Voltage Rating": "100V",
-        "Tolerance": "±10%",
-        "Capacitance": "4.7uF",
-        "Temperature Coefficient": "X7R"
       }
     },
     "C3720692": {
@@ -299,26 +282,6 @@
       "product_url": "https://jlcpcb.com/partdetail/C25741",
       "attributes": {
         "Resistance": "100kΩ",
-        "Operating Temperature": "-55℃~+155℃",
-        "Power(Watts)": "62.5mW",
-        "Type": "Thick Film Resistor",
-        "Voltage-Supply(Max)": "50V",
-        "Tolerance": "±1%",
-        "Temperature Coefficient": "±100ppm/℃"
-      }
-    },
-    "C25079": {
-      "manufacturer": "UNI-ROYAL(Uniroyal Elec)",
-      "mpn": "0402WGF1200TCE",
-      "package": "0402",
-      "class": "Basic",
-      "plugin_catalog_class": "Basic",
-      "stock_snapshot": 3400078,
-      "datasheet": "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF1200TCE_C25079.pdf",
-      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C25079",
-      "product_url": "https://jlcpcb.com/partdetail/C25079",
-      "attributes": {
-        "Resistance": "120Ω",
         "Operating Temperature": "-55℃~+155℃",
         "Power(Watts)": "62.5mW",
         "Type": "Thick Film Resistor",
@@ -736,6 +699,46 @@
         "Reverse Leakage Current (Ir)": "1uA"
       },
       "substitution_note": "User-approved SMA unidirectional TVS substitution. 10/1000us clamping ratings match ST parts; breakdown tolerance and leakage differ. 8/20us clamping equivalence is not specified. Validate actual transient behaviour before production release. Preferred status from plugin catalogue; confirm fee exemption at checkout."
+    },
+    "C17437": {
+      "manufacturer": "UNI-ROYAL(Uniroyal Elec)",
+      "mpn": "0805W8F1200T5E",
+      "package": "0805",
+      "class": "Basic",
+      "plugin_catalog_class": "Basic",
+      "stock_snapshot": 979527,
+      "datasheet": "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010216_UNI-ROYAL-Uniroyal-Elec-0805W8F1200T5E_C17437.pdf",
+      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C17437",
+      "product_url": "https://jlcpcb.com/partdetail/C17437",
+      "checked_at": "2026-11-16T11:50:16.183602+00:00",
+      "attributes": {
+        "Resistance": "120Ω",
+        "Operating Temperature": "-55℃~+155℃",
+        "Power(Watts)": "125mW",
+        "Type": "Thick Film Resistor",
+        "Voltage-Supply(Max)": "150V",
+        "Tolerance": "±1%",
+        "Temperature Coefficient": "±100ppm/℃"
+      }
+    },
+    "C784420": {
+      "manufacturer": "HUI JU",
+      "mpn": "NC2220B475K101CEMN",
+      "package": "2220",
+      "class": "Extended",
+      "plugin_catalog_class": "Extended",
+      "stock_snapshot": 393,
+      "checked_at": "2026-11-16T12:24:35.272177+00:00",
+      "datasheet": "https://datasheet.lcsc.com/datasheet/pdf/9e7332e5931782b4ae68ad6fc3ff4053.pdf?productCode=C784420",
+      "source": "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode=C784420",
+      "product_url": "https://jlcpcb.com/partdetail/HUIJU-NC2220B475K101CEMN/C784420",
+      "attributes": {
+        "Voltage Rating": "100V",
+        "Tolerance": "±10%",
+        "Capacitance": "4.7uF",
+        "Temperature Coefficient": "X7R"
+      },
+      "verification": "Catalogue PDF pages 4,5,22,23: 2220 5.70 +/-0.40 x 5.00 +/-0.40 mm, M thickness 2.50 +/-0.30 mm. Existing footprint retained. No part-specific DC-bias curve; effective C >=1.5uF remains an open release check."
     }
   },
   "assignments": {
@@ -762,8 +765,8 @@
     "C26": "C52923",
     "C12": "C15849",
     "C13": "C7183",
-    "C23": "C76695",
-    "C24": "C76695",
+    "C23": "C784420",
+    "C24": "C784420",
     "D1": "C2286",
     "D4": "C2286",
     "D9": "C2286",
@@ -793,10 +796,10 @@
     "R23": "C11702",
     "R7": "C25741",
     "R8": "C25741",
-    "R9": "C25079",
-    "R12": "C25079",
-    "R13": "C25079",
-    "R14": "C25079",
+    "R9": "C17437",
+    "R12": "C17437",
+    "R13": "C17437",
+    "R14": "C17437",
     "R15": "C23234",
     "R16": "C25765",
     "R19": "C25879",
@@ -848,15 +851,44 @@
     "LOGO1",
     "LOGO2",
     "MB2",
-    "MB1"
+    "MB1",
+    "TH1",
+    "TH2",
+    "TH3"
   ],
   "review_required": [
     "CPL rotation/polarity must be checked in the JLCPCB assembly preview, especially Q3/Q4 custom TOLL footprint, C13, D1/D4/D9 and U10/U11.",
-    "R9/R12/R13/R14: 120 ohm 0402 at 62.5mW. Confirm actual differential voltage/duty/temperature before manufacture; continuous voltage above 2.74V exceeds nominal power.",
+    "R9/R12/R13/R14: 120 ohm 0805 at 125mW. Confirm differential voltage/duty and temperature derating; 3V produces 75mW, 3.3V produces 90.75mW. This is not a 250mW part.",
     "1oz copper is not qualified for 40A continuous operation. Protection/inrush/regenerative energy and thermal tests remain required.",
     "Through-hole connectors and ICM45686 module are listed for manual assembly; no bare ICM45686 IC substitution.",
     "Panel breakaway tabs and manufacturing support rails require JLCPCB process review; no order has been placed.",
-    "D10-D13 hongjiacheng SMAJ48A/SMAJ15A: validate short-pulse transient clamping and temperature behaviour; no specified 8/20us equivalence to the previous ST parts. Confirm Preferred fee exemption in Economic PCBA checkout."
+    "D10-D13 hongjiacheng SMAJ48A/SMAJ15A: validate short-pulse transient clamping and temperature behaviour; no specified 8/20us equivalence to the previous ST parts. Confirm Preferred fee exemption in Economic PCBA checkout.",
+    "C23/C24 C784420: verify effective capacitance >=1.5uF at worst-case operating DC voltage, tolerance and temperature; catalogue does not provide a part-specific DC-bias curve. Stock not reserved."
   ],
-  "updated_at": "2026-11-15T14:33:57.057073+00:00"
+  "updated_at": "2026-11-16T12:24:35.272177+00:00",
+  "tooling_holes": {
+    "references": [
+      "TH1",
+      "TH2",
+      "TH3"
+    ],
+    "drill_mm": 1.152,
+    "plated": false,
+    "solder_mask_expansion_mm": 0.148,
+    "positions_mm": {
+      "TH1": [
+        210.5,
+        49
+      ],
+      "TH2": [
+        296,
+        49
+      ],
+      "TH3": [
+        204,
+        122
+      ]
+    },
+    "note": "Panel positioning holes on three HAT corners; separate from ORing mounting holes and breakaway holes."
+  }
 }

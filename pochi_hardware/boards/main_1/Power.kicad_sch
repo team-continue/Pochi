@@ -5561,7 +5561,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2304140030_TDK-C5750X7R2A475KT0L0U_C76695.pdf"
+		(property "Datasheet" "https://datasheet.lcsc.com/datasheet/pdf/9e7332e5931782b4ae68ad6fc3ff4053.pdf?productCode=C784420"
 			(at 127 104.14 0)
 			(hide yes)
 			(show_name no)
@@ -5583,27 +5583,27 @@
 				)
 			)
 		)
-		(property "Selection Status" "4.7uF 100V X7R selected; verify effective C >= 1.5uF under worst-case DC bias/temperature/tolerance before release; PCB updated 2026-11-12."
+		(property "Selection Status" "HUI JU 4.7uF 100V X7R 2220 selected 2026-11-16; verify effective C >= 1.5uF under worst-case DC bias/temperature/tolerance before release. Published catalogue has no part-specific DC-bias curve."
 			(at 127 104.14 0)
 			(hide yes)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Manufacturer" "TDK"
+		(property "Manufacturer" "HUI JU"
 			(at 127 104.14 0)
 			(hide yes)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "MPN" "C5750X7R2A475KT0L0U"
+		(property "MPN" "NC2220B475K101CEMN"
 			(at 127 104.14 0)
 			(hide yes)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "LCSC" "C76695"
+		(property "LCSC" "C784420"
 			(at 127 104.14 0)
 			(hide yes)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)"
+		(property "JLCPCB Part Class" "Extended (checked 2026-11-16)"
 			(at 127 104.14 0)
 			(hide yes)
 			(effects (font (size 1.27 1.27)))
@@ -6792,7 +6792,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2304140030_TDK-C5750X7R2A475KT0L0U_C76695.pdf"
+		(property "Datasheet" "https://datasheet.lcsc.com/datasheet/pdf/9e7332e5931782b4ae68ad6fc3ff4053.pdf?productCode=C784420"
 			(at 128.27 60.96 0)
 			(hide yes)
 			(show_name no)
@@ -6814,27 +6814,27 @@
 				)
 			)
 		)
-		(property "Selection Status" "4.7uF 100V X7R selected; verify effective C >= 1.5uF under worst-case DC bias/temperature/tolerance before release; PCB updated 2026-11-12."
+		(property "Selection Status" "HUI JU 4.7uF 100V X7R 2220 selected 2026-11-16; verify effective C >= 1.5uF under worst-case DC bias/temperature/tolerance before release. Published catalogue has no part-specific DC-bias curve."
 			(at 128.27 60.96 0)
 			(hide yes)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Manufacturer" "TDK"
+		(property "Manufacturer" "HUI JU"
 			(at 128.27 60.96 0)
 			(hide yes)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "MPN" "C5750X7R2A475KT0L0U"
+		(property "MPN" "NC2220B475K101CEMN"
 			(at 128.27 60.96 0)
 			(hide yes)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "LCSC" "C76695"
+		(property "LCSC" "C784420"
 			(at 128.27 60.96 0)
 			(hide yes)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "JLCPCB Part Class" "Extended (checked 2026-11-15)"
+		(property "JLCPCB Part Class" "Extended (checked 2026-11-16)"
 			(at 128.27 60.96 0)
 			(hide yes)
 			(effects (font (size 1.27 1.27)))

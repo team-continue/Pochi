@@ -13682,7 +13682,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100n/16V"
+		(property "Value" "100n"
 			(at 69.85 113.0362 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14018,7 +14018,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100n/16V"
+		(property "Value" "100n"
 			(at 30.48 127.0062 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14623,7 +14623,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "0.1u"
+		(property "Value" "100n"
 			(at 231.14 99.0662 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14961,7 +14961,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 217.17 53.34 0)
 			(hide yes)
 			(show_name no)
@@ -14972,7 +14972,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF1200TCE_C25079.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010216_UNI-ROYAL-Uniroyal-Elec-0805W8F1200T5E_C17437.pdf"
 			(at 217.17 53.34 0)
 			(hide yes)
 			(show_name no)
@@ -15009,11 +15009,11 @@
 			)
 		)
 
-		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 217.17 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-16)" (at 217.17 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "LCSC" "C25079" (at 217.17 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C17437" (at 217.17 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "MPN" "0402WGF1200TCE" (at 217.17 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "0805W8F1200T5E" (at 217.17 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
 		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 217.17 53.34 0) (effects (font (size 1.27 1.27)) (hide yes)))
 )
@@ -15721,7 +15721,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100n/16V"
+		(property "Value" "100n"
 			(at 25.4 181.61 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16728,7 +16728,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100n/16V"
+		(property "Value" "100n"
 			(at 43.18 113.0362 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16818,7 +16818,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "0.1u"
+		(property "Value" "100n"
 			(at 170.18 99.0662 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17550,7 +17550,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 217.17 74.93 0)
 			(hide yes)
 			(show_name no)
@@ -17561,7 +17561,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF1200TCE_C25079.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010216_UNI-ROYAL-Uniroyal-Elec-0805W8F1200T5E_C17437.pdf"
 			(at 217.17 74.93 0)
 			(hide yes)
 			(show_name no)
@@ -17598,11 +17598,11 @@
 			)
 		)
 
-		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 217.17 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-16)" (at 217.17 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "LCSC" "C25079" (at 217.17 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C17437" (at 217.17 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "MPN" "0402WGF1200TCE" (at 217.17 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "0805W8F1200T5E" (at 217.17 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
 		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 217.17 74.93 0) (effects (font (size 1.27 1.27)) (hide yes)))
 )
@@ -18932,7 +18932,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "0.1u"
+		(property "Value" "100n"
 			(at 309.88 67.3162 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -23424,7 +23424,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100n/16V"
+		(property "Value" "100n"
 			(at 55.88 113.0362 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -23526,7 +23526,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 83.82 35.56 0)
 			(hide yes)
 			(show_name no)
@@ -23537,7 +23537,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF1200TCE_C25079.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010216_UNI-ROYAL-Uniroyal-Elec-0805W8F1200T5E_C17437.pdf"
 			(at 83.82 35.56 0)
 			(hide yes)
 			(show_name no)
@@ -23574,11 +23574,11 @@
 			)
 		)
 
-		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 83.82 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-16)" (at 83.82 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "LCSC" "C25079" (at 83.82 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C17437" (at 83.82 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "MPN" "0402WGF1200TCE" (at 83.82 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "0805W8F1200T5E" (at 83.82 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
 		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 83.82 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
 )
@@ -24354,7 +24354,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 217.17 31.75 0)
 			(hide yes)
 			(show_name no)
@@ -24365,7 +24365,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2205311900_UNI-ROYAL-Uniroyal-Elec-0402WGF1200TCE_C25079.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2206010216_UNI-ROYAL-Uniroyal-Elec-0805W8F1200T5E_C17437.pdf"
 			(at 217.17 31.75 0)
 			(hide yes)
 			(show_name no)
@@ -24402,11 +24402,11 @@
 			)
 		)
 
-		(property "JLCPCB Part Class" "Basic (checked 2026-11-15)" (at 217.17 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "JLCPCB Part Class" "Basic (checked 2026-11-16)" (at 217.17 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "LCSC" "C25079" (at 217.17 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "LCSC" "C17437" (at 217.17 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
-		(property "MPN" "0402WGF1200TCE" (at 217.17 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "MPN" "0805W8F1200T5E" (at 217.17 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
 
 		(property "Manufacturer" "UNI-ROYAL(Uniroyal Elec)" (at 217.17 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
 )

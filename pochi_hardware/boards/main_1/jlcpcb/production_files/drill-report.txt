@@ -1,5 +1,5 @@
 Drill report for main_1.kicad_pcb
-Created on 2026-11-16T19:59:57
+Created on 2026-11-16T21:25:07
 
 Copper Layer Stackup:
     =============================================================
@@ -26,7 +26,8 @@ Drill file 'main_1-NPTH.drl' contains
     unplated through holes:
     =============================================================
     T1  0.600mm  0.0236"  (8 holes))
-    T2  2.700mm  0.1063"  (4 holes))
-    T3  3.200mm  0.1260"  (4 holes))
+    T2  1.152mm  0.0454"  (3 holes))
+    T3  2.700mm  0.1063"  (4 holes))
+    T4  3.200mm  0.1260"  (4 holes))
 
-    Total unplated holes count 16
+    Total unplated holes count 19

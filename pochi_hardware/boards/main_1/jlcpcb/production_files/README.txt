@@ -5,12 +5,12 @@ No files have been submitted to JLCPCB and no order has been placed.
 
 FILES
   Gerber-main_1.zip       Copper, masks, silkscreens, paste, outline and drills.
-  BOM-main_1.csv          JLCPCB plugin-compatible BOM, 76 components / 36 rows.
+  BOM-main_1.csv          JLCPCB plugin-compatible BOM, 76 components / 34 rows.
   CPL-main_1.csv          76 top-side placements, millimetres.
   manual-assembly.csv    17 through-hole connectors + the 12-pin IMU module.
   part-audit.csv          Part numbers, Basic/Extended classes and stock snapshot.
   drc.json               0 violations / 0 unconnected / 0 schematic mismatches.
-  drill-report.txt       508 plated holes; 16 NPTH, including 8 breakaway holes.
+  drill-report.txt       508 plated holes; 19 NPTH: 8 mounting, 8 breakaway, 3 tooling.
   source-hashes.json     Source and output hashes for this snapshot.
 
 ASSIGNMENTS
@@ -22,13 +22,24 @@ ASSIGNMENTS
   C12 uses a Basic 1uF/50V 0603 part, exceeding the schematic minimum of 25V.
   C1 is Basic C19666, 4.7uF/16V X5R, enlarged from 0402 to 0603.
   R15 is Basic C23234, 7.5kohm 1%, enlarged from 0402 to 0603.
+  R9/R12/R13/R14 are Basic C17437, 120ohm 1%, 0805, 125mW (not 250mW).
+  Their footprints, local routes and via positions were updated. R9 moved
+  0.45mm down and C18/C19/C20 moved 0.6mm down for assembly clearance.
+  Local 5VP links remain 0.4mm; signal tracks remain 0.2mm. No vias overlap
+  the four resistor pads or the three moved capacitor pads.
   D1/D4/D9 are all Basic C2286 KT-0603R red LEDs, 0603. Their current-limiting
   resistors are unchanged. C1/R15 placement and local routing were adjusted.
   C13 remains 22uF/10V tantalum C7183 (currently Extended), not 10uF Basic.
   Y1 is Basic 16MHz / 9pF / 3225, C13738.
   U1/U4/U9 are Basic. STM32G474CBT6, isolation ICs, LTC4359, power MOSFETs
   and protection parts retain their specified electrical types.
-  C23/C24 remain 4.7uF/100V 2220, C76695.
+  C23/C24 are HUI JU NC2220B475K101CEMN, C784420 (Extended), replacing
+  the short-stock TDK C76695. Rating stays 4.7uF/100V X7R +/-10%, 2220.
+  Package/placement/routing are unchanged. The catalogue provides no
+  part-specific DC-bias curve: effective C >=1.5uF at worst-case operating
+  voltage/temperature/tolerance still needs confirmation before release.
+  All 16 C1525 capacitors now use Value=100n (not 100n/16V or 0.1u);
+  their 16V X7R part assignments are unchanged and form one BOM row.
   D10/D12 use hongjiacheng SMAJ48A C41376401; D11/D13 use hongjiacheng
   SMAJ15A C19077535. These four placements (two part numbers) are Preferred
   in the plugin catalogue; the other 16 Extended placements are not Preferred.
@@ -41,6 +52,11 @@ BOARD/ASSEMBLY SETTINGS TO REVIEW
   ORing is nested inside the HAT opening, connected by two upper side tabs.
   Overall outline is 99.7 x 79.0mm; including the 0.1mm outline stroke, the
   exported bounds are 99.8 x 79.1mm. No external manufacturing rails included.
+  TH1/TH2/TH3 are 1.152mm non-plated tooling holes at three HAT corners,
+  with 0.148mm solder-mask expansion (1.448mm opening), excluded from BOM/CPL.
+  Locations: (210.5,49), (296,49), (204,122)mm. Existing routes and component
+  positions are unchanged. No tooling holes were added to the removable ORing.
+  Reference: https://jlcpcb.com/help/article/how-to-add-tooling-holes-for-pcb-assembly-order
   Each tab has ONE row of FOUR 0.6mm NPTH mouse-bite holes at 0.95mm pitch.
   Tab width is 4.05mm rather than 5mm. Hole-to-hole edge gap remains 0.35mm.
   Rounded copper keepout bounds are 1.2 x 4.65mm rather than 2 x 6mm,
@@ -57,7 +73,8 @@ BOARD/ASSEMBLY SETTINGS TO REVIEW
   CAN3 bypasses J8 on the left, H on F.Cu and L on B.Cu. Most of the route
   overlaps; local offsets avoid LED/5VP crossings. The length-tuning hump
   beside J8 has been removed as requested; CAN3 planar length mismatch is
-  now approximately 1.72mm (not 0.02mm). 5VP changes layers using two vias.
+  approximately 1.64mm after the 0805 fanout update (not 0.02mm).
+  5VP changes layers using two vias.
   CAN1/2 move inward, leaving a continuous GNDD strip beside J8; 0.3mm drill /
   0.6mm diameter stitching vias connect the ground on both sides.
   The J8 corner now continues inward along straight 45-degree segments,
@@ -102,10 +119,10 @@ PLACEMENT CONVENTION
   TOLL pads and U10/U11 exposed-pad DFN. No online placement review was done.
 
 OPEN ELECTRICAL/PROCESS CHECKS BEFORE ORDER
-  1. R9/R12/R13/R14: 120ohm, 0402, 62.5mW. Continuous differential voltage above
-     sqrt(0.0625*120)=2.74V exceeds nominal rating before thermal derating.
-     Confirm bus voltage, duty cycle and temperature; a larger/higher-power
-     resistor may be required. Existing geometry was not changed for this.
+  1. R9/R12/R13/R14: 120ohm, 0805, 125mW. At 3V differential each dissipates
+     75mW; at 3.3V, 90.75mW. Confirm bus voltage, duty cycle and temperature
+     derating. The size increase improves margin but is not a 250mW rating
+     or a fault-survival qualification. Fit termination only at bus ends.
   2. DRC clearance success does not establish 40A capacity. 1oz power-board
      copper, connectors, temperature rise and current sharing remain unqualified.
   3. Regeneration, inrush and surge protection must be checked in the complete
