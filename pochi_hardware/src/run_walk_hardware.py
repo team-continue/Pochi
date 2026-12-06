@@ -1,4 +1,4 @@
-"""Run a walking policy through the existing Teensy/Web control server.
+"""Run a walking policy through the web control server.
 
 Default: LP-ACRL V19/model5999, 50 Hz inference, 1.5 Hz phase guidance.
 Use --policy-profile deliberate for the previous 2.8-second gait checkpoint.
@@ -99,7 +99,7 @@ _DEFAULT_JOINT_POS = np.array([DEFAULT_JOINT_POS[name] for name in JOINT_NAMES])
 
 # --- The checkpoint's joint frame is not the robot's --------------------------
 # Every checkpoint that exists today was trained before 9c1f1d3, the commit
-# that made a joint angle in the MJCF *be* the angle the Teensy reports for
+# that made a joint angle in the MJCF *be* the angle the firmware reports for
 # that motor: it negated the joint axis of the six joints whose RS02 is bolted
 # in backwards (`MOTOR_SIGN == -1`) and negated `DEFAULT_JOINT_POS` to match.
 # Before it the model used the canonical leg frame -- all four legs about
@@ -187,9 +187,7 @@ def imu_reading(snapshot: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         value = imu[name]
         if value is None:
             raise RuntimeError(
-                f"IMU field '{name}' is missing (firmware isn't reporting it -- "
-                "check pochi_hardware/firmware/teensy41_test/src/imu.h enables "
-                "raw accel/gyro DMP sensors, not just GAME_ROTATION_VECTOR)"
+                f"IMU field '{name}' is missing (the STM firmware is not reporting it)"
             )
         return float(value)
 
@@ -592,7 +590,7 @@ def _depth_source_metadata(actor) -> dict | None:
 from async_csv import AsyncCsvWriter
 from fault_diagnostics import diagnostic_columns, diagnostic_values
 
-TIMING_COLUMNS = ("sequence", "created_ns", "received_ns", "udp_sent_ns", "echo_ns",
+TIMING_COLUMNS = ("sequence", "created_ns", "received_ns", "spi_sent_ns", "echo_ns",
                   "state_rx_ns", "server_sent_ns", "policy_received_ns")
 
 
@@ -769,7 +767,7 @@ async def _abort_damping_loop(link, args, motor_ids, reason, *, keys=None,
                               logger=None, elapsed=0.0):
     """Keep the controller and diagnostics alive after abort; q is the only action.
 
-    Motor survival / no-reenable are enforced independently by Teensy. Loss of
+    Motor survival / no-reenable are enforced independently by the STM firmware. Loss of
     this control link still invokes the existing torque-off watchdogs.
     """
     loop = asyncio.get_running_loop()
@@ -1508,7 +1506,7 @@ def parse_args() -> argparse.Namespace:
         help="which joint frame the checkpoint speaks. 'canonical' for one "
         "trained before 9c1f1d3 -- which is every checkpoint in "
         "pochi_rl/checkpoints/, and the default; 'motor' for one retrained "
-        "since, whose joint angles are already the ones the Teensy reports. "
+        "since, whose joint angles are already the ones the firmware reports. "
         "Getting this wrong inverts six of the twelve joints and the robot "
         "will not walk (see _CANONICAL_SIGN)",
     )

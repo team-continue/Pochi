@@ -1,7 +1,7 @@
 [project]
 name = "pochi-hardware-tools"
 version = "0.1.0"
-description = "USB and UDP tools for the Pochi Teensy hardware controller"
+description = "Host software for the Pochi quadruped: STM32 SPI link, web API and walking controllers"
 requires-python = ">=3.10"
 dependencies = [
   "fastapi>=0.116",
@@ -24,6 +24,7 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
+  "pybind11>=3.1.0",
   "pytest>=8.3",
 ]
 

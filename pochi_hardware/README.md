@@ -1,113 +1,165 @@
 # Pochi Hardware
 
-Pochiの回路、STM32/Teensyファームウェア、ホスト側通信ツール、Python API、
-Web joint viewerをまとめています。
+Pochiの回路、main_1 STM32ファームウェア、Orin側のホストソフト（SPIリンク、Python API、
+Web API、Web joint viewer）をまとめています。
 
-## Python APIとWeb joint viewer
+## 構成（2026-12-06〜：Orin + main_1 STM32のみ）
 
-`pochi_client`はTeensy USB/UDP bridgeと通信するPython APIです。12台分のMIT指令を
-1 packetで送信し、12台の状態とIMUを1 packetで受信します。Web viewerは左側の
-3Dモデルへ現在姿勢を反映し、右側から関節の選択・目標角度・全体Torque ON/OFFを
-操作できます。
+```text
+ブラウザ / 歩行・起立スクリプト / 他のPC
+      │  WebSocket :8765  (/ws = JSON, /control = バイナリ)、GET /health
+pochi_hardware.web.server            Python。安全判定・校正・ログ
+      │  pochi_client.PochiClient
+pochi_client._main1_link             C++ (pybind11)。100 HzのSPIスレッド、
+      │                              指令途絶の監視、ゼロ点補正
+      │  SPI1 /dev/spidev0.0  808バイト全二重・10 ms周期 (cyclic SPI v5)
+main_1 STM32G474
+      ├ CAN1  モーター ID 0-2, 6-8
+      ├ CAN2  モーター ID 3-5, 9-11
+      ├ CAN3  RobStride Power Board（読み取りのみ）
+      └ SPI2  ICM-45686 IMU
+```
 
-### セットアップ
+- SPIを開くのは `pochi_hardware.web.server` の1プロセスだけです。ほかのプログラムや
+  ほかのPCはポート8765のAPIだけを使います。
+- Teensy、USBブリッジ、UDP 15000/15001は廃止しました。
+- SPIフレームの定義は [`cyclic_protocol.hpp`](stm/main1/User/lib/protocol/cyclic_protocol.hpp)
+  の1か所で、STMファームとOrin側モジュールの両方がこのヘッダをコンパイルします。
+  ファームの詳細と書き込み手順は [`stm/main1/README.md`](stm/main1/README.md) を参照。
+
+### セットアップ（Orin）
 
 ```bash
-cd ~/Documents/GitHub/Pochi
+cd ~/Pochi
 uv sync
+
+# C++のSPIリンクをビルド（pochi_client/_main1_link*.so ができる）
+cmake -S pochi_hardware/stm/main1/host -B pochi_hardware/stm/main1/host/build -G Ninja \
+  -DPython_EXECUTABLE=$PWD/.venv/bin/python
+cmake --build pochi_hardware/stm/main1/host/build
+ctest --test-dir pochi_hardware/stm/main1/host/build
 
 cd pochi_hardware/web
 npm install
+npm run build
 ```
 
-### Web joint viewer
+`cyclic_protocol.hpp` を変えたら、STMファームとこのモジュールの両方をビルドし直します。
 
-3つのターミナルを使います。
+### 起動
 
-#### 1. USB/UDP bridge
-
-macOSではTeensyのdevice名を確認して起動します。
+通常はユーザーサービス `pochi-web-api.service`（API）と `pochi-web-ui.service`（画面）が
+動いています。手動で起動する場合：
 
 ```bash
-cd ~/Documents/GitHub/Pochi
-uv run python pochi_hardware/src/teensy_udp_bridge.py \
-  --serial /dev/cu.usbmodem176277501 \
-  --command-bind 127.0.0.1:15000 \
-  --state-dest 127.0.0.1:15001
+cd ~/Pochi
+uv run python -m pochi_hardware.web.server --host 0.0.0.0 --port 8765
+
+cd pochi_hardware/web
+npm run start -- --ip 0.0.0.0 --port 3000
 ```
 
-#### 2. UDP/WebSocket server
+状態確認は `http://127.0.0.1:8765/health`（12軸・IMU・電源ボード・CANバスの状態）、
+画面は `http://<Orin>:3000` です。ポート3000と8765は信頼できるLAN内だけで使い、
+インターネットへは公開しません。
+
+ロボットなしで画面やAPIを開発するときは、模擬リンクで起動できます（Mac等でも動きます）。
 
 ```bash
-cd ~/Documents/GitHub/Pochi
-uv run python -m pochi_hardware.web.server
+uv run python -m pochi_hardware.web.server --sim
 ```
 
-状態確認用URLは`http://127.0.0.1:8765/health`、WebSocketは
-`ws://127.0.0.1:8765/ws`です。
-
-#### 3. Web UI
-
-```bash
-cd ~/Documents/GitHub/Pochi/pochi_hardware/web
-npm run dev
-```
-
-ブラウザで`http://127.0.0.1:3000`を開きます。
+SPIリンクの優先度: `--rt-priority`（既定40）でSPIスレッドをSCHED_FIFOにします。
+ユーザーにrtprio権限がない場合は通常の優先度のまま動き、画面の「電源」パネルと
+`stats.realtime` に「無効」と出ます。
 
 ### Viewer controls and safety
 
 - 左の3Dモデルは12軸の実角度を常時反映します。ドラッグで視点回転、スクロールでズーム、関節をクリックすると選択できます。
 - 右の関節一覧または3Dモデルから1軸を選び、スライダーでMIT controlの目標角を更新します。
 - `TORQUE ON`は全12台の現在角を初期目標に設定してから全軸をEnableします。
-- 全12台から有効なCAN feedbackが返り、Faultがないときだけ`TORQUE ON`できます。
-- 最後のWeb画面を閉じた場合、WebSocket serverは全軸を自動Disableします。
-- WebSocket server終了時は全軸Disableとemergency-stop packetを送ります。
-- Hip/Thigh/Calfの暫定UI制限はそれぞれ±55°、±150°、-165〜25°です。機構限界確定後にWeb UIとserverの両方を更新してください。
+- 全12台から有効な位置が返り、故障がなく、CAN1/CAN2が正常で、STMファームがトルク許可ビルド
+  （`MAIN1_ALLOW_MIT=ON`）のときだけ`TORQUE ON`できます。許可のないファームでは画面に
+  `FIRMWARE TORQUE LOCKED` と表示されます。
+- 最後のWeb画面を閉じた場合、APIは全軸を自動Disableします。API終了時も全軸Disableします。
+- 可動域はHip/Thighが±135°、Calfが±180°で、STMファームの `joint_layout.hpp` と同じ値です。
+- 上部の「電源」ボタン（バッテリー電圧を表示）で、Power Boardの電圧・電流・出力状態・設定値・
+  受信した生フレーム、CAN1〜3の状態、SPIリンクの統計を確認できます。読み取り専用です。
 
 ### Client API
 
-```python
-from pochi_client import PochiClient
+ほかのプログラムからは通常ポート8765のAPIを使います。`PochiClient` はAPIサーバー自身が
+使うクラスで、SPIを直接開くため、APIサーバーを止めているときだけ単独で使えます。
 
-with PochiClient() as robot:
+```python
+from pochi_client import JOINT_BY_NAME, JointTarget, PochiClient
+
+with PochiClient() as robot:                 # トルクは入れない
     state = robot.wait_for_state(timeout=1.0)
-    robot.set_mit(
-        "front_left_hip",
-        position_rad=0.2,
-        velocity_rad_s=0.0,
-        kp=20.0,
-        kd=0.5,
-        torque_nm=0.0,
-        enable=True,
-    )
+    print(state.motors[2].position_rad, state.imu.quaternion_w, state.power.battery_voltage_v)
+
+    targets = [JointTarget(position_rad=m.position_rad, kp=14.0, kd=0.5) for m in state.motors]
+    robot.command(targets, [JOINT_BY_NAME["front_left_hip"].motor_id])  # 12軸の目標と、駆動するID
     robot.disable_all()
 ```
 
+`RobotState`（[`state.py`](client/pochi_client/state.py)）は12軸（CAN ID順）、IMU、CANバス、
+Power Boardを持ちます。ロボットが報告していない値は0ではなくNaNです。
+
 ### Joint layout
 
-脚とCAN IDの対応です。各脚では足先側からIDが増えます。
+脚とCAN IDの対応です。各脚では足先側からIDが増えます。SPIフレームのスロット番号、
+APIの配列の並びはすべてこのCAN ID順（0〜11）です。
 
-| Leg | Hip | Thigh | Calf |
-| --- | ---: | ---: | ---: |
-| Front left | 2 | 1 | 0 |
-| Rear left | 5 | 4 | 3 |
-| Rear right | 8 | 7 | 6 |
-| Front right | 11 | 10 | 9 |
+| Leg | Hip | Thigh | Calf | CANバス |
+| --- | ---: | ---: | ---: | --- |
+| Front left | 2 | 1 | 0 | CAN1 |
+| Rear left | 5 | 4 | 3 | CAN2 |
+| Rear right | 8 | 7 | 6 | CAN1 |
+| Front right | 11 | 10 | 9 | CAN2 |
+
+歩行ポリシーの関節順（`FL_hip_roll, FL_hip_pitch, FL_knee, FR_…, RL_…, RR_…`）はCAN IDで
+`2,1,0, 11,10,9, 5,4,3, 8,7,6` に対応します。この対応とゼロ点・可動域は
+[`test_policy_joint_mapping.py`](test/test_policy_joint_mapping.py) で固定しています。
 
 Web画面には誤認防止のためCAN IDを常時表示します。
 
 ### テストとWebビルド
 
 ```bash
-cd ~/Documents/GitHub/Pochi
-uv run pytest -q
+cd ~/Pochi
+uv run pytest -q                                   # ロボット不要（模擬リンクを使用）
+ctest --test-dir pochi_hardware/stm/main1/host/build
 
 cd pochi_hardware/web
 npm run build
 ```
 
+### Teensy構成からの変更点（APIを使う側が知っておくこと）
+
+- 状態の更新は100 Hz（以前は200 Hz）。IMUは直近10 msの平均を100 Hzで返します
+  （センサーはICM-45686に変わりました）。
+- 速度・トルク・温度はモーターを駆動している間だけ届きます。トルクOFF中は位置のみで、
+  それ以外は `null`（NaN）です。モーター電流Iqと母線電圧は各モーター約0.6秒ごとの更新です。
+- STMには故障時のダンピングモードがありません。モーター1台の故障、CAN1/2のbus-off、
+  50 msの指令途絶のいずれでも、STMは全軸のトルクを切ります。ホスト側の `FAULT DAMPING` は
+  ゲインを Kp=0 / Kd=3 に固定して再投入を禁止する状態で、トルクを維持するものではありません。
+- 駆動するモーターの集合を変えると、STMはいったん全軸を止めてから新しい集合を投入し直します。
+- `/control` の状態メッセージは形式が変わりました（`PSTA` version 2）。別のPCで歩行スクリプトを
+  動かす場合は、そのPCの `pochi_client` もこのリビジョンに更新してください。
+  遅延計測のキーは `udp_sent_ns` から `spi_sent_ns` に変わっています。
+- `/ws` と `/health` には `power`、`buses`、`firmwareAllowsTorque`、モーターごとの `canBus` が増えました。
+- 連続ログは `logs/telemetry/main1/*.pchi`（`PCHILOG2`、808バイトの生フレーム）です。
+  以前の `.pchi` は新しいツールでは読めません。
+
+以下の日付つきの節は、その時点の記録です。2026-12-06より前の節に出てくるTeensy・UDP・
+200 Hz・908バイトといった記述は旧構成のもので、現行の構成は上のとおりです。
+
 ## Jetson Orin NanoのSPI0ピン設定
+
+> 現在のOrinではこのサービスは入れていません（`systemctl` で not-found）。40ピンの設定は
+> [`stm/main1/tools/orin/`](stm/main1/tools/orin/) のデバイスツリーオーバーレイで行っています。
+> 以下は以前の手順の記録です。
 
 `systemd/pochi-spi0-pinmux.service`は、Jetson Orin Nanoの40ピンヘッダーにある
 SPI0をPochi用に設定します。
@@ -498,8 +550,9 @@ this repository cleanup does not resolve that failure.
 ## RS02 parameter-dump label correction (2026-10-14)
 
 On the Orin host, the motor model labels in
-`firmware/teensy41_test/dumps/robostride_parameters_20260905.{json,log}` and
-`firmware/teensy41_test/dumps/robostride_parameters_20260905_valid.{json,log}`
+`calibration/robostride_parameters/robostride_parameters_20260905.{json,log}` and
+`calibration/robostride_parameters/robostride_parameters_20260905_valid.{json,log}`
+(moved there from `firmware/teensy41_test/dumps/` when the Teensy firmware was removed)
 were corrected from `RS03` to `RS02`. Only the JSON `motor_model` field and the
 log `DUMP_BEGIN` model label changed; captured parameter values and timestamps
 were preserved. The capture script and normal Teensy firmware already use RS02.

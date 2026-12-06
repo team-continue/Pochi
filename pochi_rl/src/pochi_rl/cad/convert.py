@@ -752,7 +752,7 @@ def _joint_axis(leg: str, kind: str) -> str:
   ``leg_kinematics`` solves in.  ``MOTOR_SIGN`` records which of the twelve
   modules are actually bolted in facing the other way, and negating the axis
   here is what makes a positive angle in this model mean the same rotation the
-  Teensy reports and accepts for that motor.
+  firmware reports and accepts for that motor.
   """
   sign = "" if MOTOR_SIGN[f"{leg}_{kind}"] > 0 else "-"
   return f"{sign}1 0 0" if kind == "hip_roll" else f"0 {sign}1 0"

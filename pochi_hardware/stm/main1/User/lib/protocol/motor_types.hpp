@@ -19,9 +19,13 @@ struct Feedback {
     uint8_t bus = 0, id = 0, mode = 0xff, compact_faults = 0;
     uint16_t valid = 0;
     uint8_t run_mode = 0xff;
-    uint32_t motion_us = 0, fault_us = 0, faults = 0, position_us = 0;
+    uint32_t motion_us = 0, fault_us = 0, faults = 0, position_us = 0, mech_position_us = 0;
     CanBytes motion_data{}, fault_data{};
     uint32_t mech_position_bits = 0;
+    // Slow Type 17 parameters, refreshed about once per 0.6 s per motor.
+    uint32_t iq_bits = 0, voltage_bits = 0, velocity_bits = 0;
+    uint16_t rotation = 0;
+    uint8_t slow_valid = 0;
 };
 
 }  // namespace main1::motor

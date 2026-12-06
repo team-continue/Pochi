@@ -1,96 +1,65 @@
-"""Current freshness, scheduling, transient capture and bounded storage; no torque."""
+"""Motor current to the browser/controller/CSV, and bounded capture of raw frames; no torque."""
 import csv
 import math
 import queue
-import subprocess
 import time
-from dataclasses import replace
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-from pochi_client import encode_state
-from pochi_client.client import PochiClient
-from pochi_client.control_wire import state_snapshot
+from fakes import golden_frame, patched_frame, rig
+from pochi_client import PochiClient
+from pochi_client.control_wire import decode_control_state, encode_control_state, state_snapshot
+from pochi_client.sim_link import SimLink
 from pochi_client.telemetry_log import TelemetryRecorder, MAGIC, RECORD_BYTES, read_capture, export_csv
-from pochi_hardware.web.server import WebControlService
-from test_client import fake_state
-from test_web_server import FakeClient
 import run_walk_hardware as walk
 
-
-def test_current_idle_schedule_freshness_missing_and_clock_wrap(tmp_path):
-    header=Path(__file__).resolve().parents[1]/"firmware/teensy41_test/src"
-    source=tmp_path/"current.cc"
-    source.write_text(r"""
-    #include <cassert>
-    #include "current_poll.h"
-    int main() {
-      pochi::CurrentSample sample;
-      assert(std::isnan(sample.fresh(0)));
-      sample.observe(-8.25f, 1000);
-      assert(sample.fresh(121000) == -8.25f);
-      assert(std::isnan(sample.fresh(121001)));
-      sample.observe(NAN, 121001);
-      assert(std::isnan(sample.fresh(121001)));
-      sample.observe(1.0f, 0xfffffff0u);
-      assert(sample.fresh(20) == 1.0f);
-      assert(std::isnan(sample.fresh(200000)));
-      pochi::CurrentPollSchedule schedule;
-      assert(!schedule.due(10000, 600, false));
-      assert(!schedule.due(10000, 499, true));
-      assert(!schedule.due(10000, 750, true));
-      assert(!schedule.due(4999, 600, true));
-      assert(schedule.due(10000, 500, true));
-      unsigned requests=0;
-      // A slow/missing diagnostic reply is never waited for. Motion slots
-      // are always skipped and each motor gets 16 or 17 polls per second.
-      unsigned count[12]={};
-      for(unsigned now=0;now<1000000;now+=50) {
-        if(schedule.due(now, now%1000, true)) {
-          ++count[schedule.next_motor]; ++requests;
-          schedule.sent(now,12);
-        }
-      }
-      assert(requests<=200 && requests>=190);
-      for(auto n:count) assert(n>=15 && n<=17);
-      schedule.last_sent_us=0xfffffff0u;
-      assert(schedule.due(6000,600,true));
-    }
-    """)
-    executable=tmp_path/"current"
-    subprocess.run(["g++","-std=c++17","-Wall","-Wextra","-Werror","-I",str(header),str(source),"-o",str(executable)],check=True)
-    subprocess.run([str(executable)],check=True)
+pytest.importorskip("pochi_client._main1_link")
 
 
 def test_every_received_fault_survives_clear_and_csv_export(tmp_path):
     recorder=TelemetryRecorder(tmp_path)
-    client=PochiClient();client.telemetry_recorder=recorder
-    state=fake_state(1,0)
-    motors=list(state.motors)
-    motors[6]=replace(motors[6],iq_current_a=-11.5,error_code=1<<17)
-    fault=replace(state,motors=motors)
-    client._record_state(fault,raw_packet=encode_state(fault))
-    client._record_state(state,raw_packet=encode_state(state))
+    link=SimLink();client=PochiClient(link);client.telemetry_recorder=recorder
+    fault=patched_frame(golden_frame(),sequence=1,fault=(6,1<<17))
+    clear=patched_frame(golden_frame(),sequence=2)
+    # The client hands every frame the link received to the recorder.
+    link.frames=[(111,222,fault),(333,444,clear)]
+    client._drain()
     recorder.close()
     assert recorder.error is None and recorder.written==2 and recorder.dropped==0
     packets=list(read_capture(recorder.path))
-    assert packets[0][2].motors[6].error_code==1<<17
-    assert packets[0][2].motors[6].iq_current_a==-11.5
-    assert packets[1][2].motors[6].error_code==0
-    assert packets[0][0]>0 and packets[0][1]>0
+    assert [(wall,rx,state.sequence) for wall,rx,state in packets]==[(111,222,1),(333,444,2)]
+    assert packets[0][2].motors[6].fault_code==1<<17
+    assert packets[1][2].motors[6].fault_code==0
+    assert math.isfinite(packets[0][2].motors[6].iq_current_a)
+    assert packets[0][2].power.battery_voltage_v==pytest.approx(24.,abs=3.)
     output=tmp_path/'export.csv';export_csv([recorder.path],output)
     rows=list(csv.DictReader(output.open()))
-    assert len(rows)==24 and rows[6]['error_code_hex']=='0x00020000'
-    assert float(rows[6]['iq_current_a'])==-11.5
+    assert len(rows)==24 and rows[6]['fault_code_hex']=='0x00020000'
+    assert rows[18]['fault_code_hex']=='0x00000000'
+    assert float(rows[6]['iq_current_a'])==packets[0][2].motors[6].iq_current_a
+    assert float(rows[6]['battery_voltage_v'])==packets[0][2].power.battery_voltage_v
     # Loss of power can truncate only the final record; earlier records remain.
     with recorder.path.open('ab') as f: f.write(b'torn')
     assert len(list(read_capture(recorder.path)))==2
 
 
+def test_capture_applies_calibration_offsets_only_when_asked(tmp_path):
+    recorder=TelemetryRecorder(tmp_path)
+    recorder.record(golden_frame(),received_ns=1);recorder.close()
+    raw=next(read_capture(recorder.path))[2]
+    shifted=next(read_capture(recorder.path,offsets=[.1]*12))[2]
+    for a,b in zip(raw.motors,shifted.motors):
+        assert math.remainder(a.position_rad-b.position_rad-.1,2*math.pi)==pytest.approx(0,abs=1e-5)
+
+
+def test_old_capture_format_is_refused_with_a_clear_message(tmp_path):
+    path=tmp_path/'old.pchi';path.write_bytes(b'PCHILOG1'+bytes(100))
+    with pytest.raises(ValueError,match='older'): list(read_capture(path))
+
+
 def test_capture_rotation_has_global_capacity_and_survives_restart(tmp_path):
-    raw=encode_state(fake_state(1,0))
+    raw=golden_frame()
     def capture():
         writer=TelemetryRecorder(tmp_path,max_file_bytes=len(MAGIC)+2*RECORD_BYTES,max_files=2)
         for i in range(7):writer.record(raw,received_ns=i)
@@ -107,7 +76,7 @@ def test_full_storage_queue_never_waits_for_disk_and_reports_drop(tmp_path):
     recorder=TelemetryRecorder(tmp_path);recorder.close()
     # Stop the consumer, then simulate a stalled writer with one occupied slot.
     recorder.stopping.clear();recorder.queue=queue.Queue(maxsize=1)
-    raw=encode_state(fake_state(1,0))
+    raw=golden_frame()
     recorder.record(raw,received_ns=1)
     start=time.monotonic()
     recorder.record(raw,received_ns=2)
@@ -115,22 +84,27 @@ def test_full_storage_queue_never_waits_for_disk_and_reports_drop(tmp_path):
     assert recorder.status()['droppedPackets']==1
 
 
-def test_storage_error_is_visible_and_does_not_raise_into_receiver(tmp_path):
+def test_storage_error_and_wrong_frame_size_do_not_raise_into_the_link(tmp_path):
     path=tmp_path/'not-directory';path.write_text('occupied')
     recorder=TelemetryRecorder(path);recorder.thread.join(1)
     assert recorder.error is not None
-    recorder.record(encode_state(fake_state(1,0)),received_ns=1)
+    recorder.record(golden_frame(),received_ns=1)
     assert recorder.dropped==1 and recorder.status()['error']
+    recorder=TelemetryRecorder(tmp_path/'ok')
+    recorder.record(golden_frame()[:-1],received_ns=1);recorder.close()
+    assert recorder.dropped==1 and recorder.written==0
 
 
 def test_current_reaches_browser_control_and_walk_csv(tmp_path):
-    client=FakeClient();browser=WebControlService(client).snapshot()
+    link,client,service=rig();browser=service.snapshot()
     assert browser['motors'][6]['iqCurrentA']==pytest.approx(.4)
-    trace=dict(state_rx_ns=100,server_sent_ns=200)
-    control=state_snapshot(client.state,trace)
+    payload,trace=decode_control_state(encode_control_state(client.latest_state(),{}))
+    control=state_snapshot(payload,trace)
     assert control['motors'][6]['iqCurrentA']==pytest.approx(.4)
-    client.state.motors[6].iq_current_a=math.nan
-    assert WebControlService(client).snapshot()['motors'][6]['iqCurrentA'] is None
+    link.patch(6,iq=None)
+    assert service.snapshot()['motors'][6]['iqCurrentA'] is None
+    payload,trace=decode_control_state(encode_control_state(client.latest_state(),{}))
+    assert state_snapshot(payload,trace)['motors'][6]['iqCurrentA'] is None
     path=tmp_path/'walk.csv';logger=walk.TickLogger(str(path),metadata={})
     logger.log(elapsed=0,mode='test',command=np.zeros(3),v_body=np.zeros(3),gyro=np.zeros(3),
         gravity_body=np.array([0,0,-1]),positions=np.zeros(12),velocities=np.zeros(12),

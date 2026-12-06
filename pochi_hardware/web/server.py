@@ -18,37 +18,21 @@ import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 
-from pochi_client import (
-    COMMAND_ENABLE,
-    CONTROL_MIT,
-    JOINTS,
-    JOINT_BY_ID,
-    STATE_CAN_INITIALIZING,
-    STATE_CAN_READY,
-    STATE_REARM_REQUIRED,
-    STATE_TORQUE_ACTIVE,
-    MotorCommand,
-    PochiClient,
-)
-
-from pochi_client.protocol import STATE_FAULT_DAMPING, COMMAND_FAULT_DAMPING
-from pochi_client.telemetry_log import TelemetryRecorder
-
+from pochi_client import JOINTS, JOINT_BY_ID, JointTarget, PochiClient
 from pochi_client.control_wire import PROBE, decode_request, encode_control_state
+from pochi_client.state import MODE_NAMES, MODE_RUN, buses_snapshot, power_snapshot
+from pochi_client.telemetry_log import TelemetryRecorder
 
 CALIBRATION_PATH = Path(__file__).resolve().parents[1] / "calibration/joint_zero.json"
 
 CONTROL_TIMEOUT_S = 0.10
+FAULT_DAMPING_KD = 3.0
 
-MOTOR_INITIALIZED = 1 << 0
-MOTOR_CONNECTED = 1 << 1
-MOTOR_FEEDBACK_VALID = 1 << 2
-MOTOR_ENABLE_REQUESTED = 1 << 3
-MOTOR_FAULT = 1 << 6
-MOTOR_ENABLE_PENDING = 1 << 7
-MOTOR_MODE_RUN = 2
-IMU_INITIALIZED = 1 << 0
-IMU_SAMPLE_VALID = 1 << 1
+# Bits of the per-motor "flags" field in the browser/controller snapshot.
+MOTOR_CONNECTED = 1 << 0
+MOTOR_SELECTED = 1 << 1
+MOTOR_ENABLED = 1 << 2
+MOTOR_FAULT = 1 << 3
 
 JOINT_LIMITS_RAD = {
     "hip": (-3.0 * math.pi / 4.0, 3.0 * math.pi / 4.0),
@@ -61,24 +45,21 @@ def _finite(value: float) -> float | None:
     return value if math.isfinite(value) else None
 
 
-def _motor_mode_text(status: int) -> str:
-    return {0: "RESET", 1: "CALIBRATION", 2: "RUN"}.get(status, "UNKNOWN")
-
-
-def _motor_state_text(flags: int, error_code: int, status: int) -> str:
-    if flags & MOTOR_FAULT:
-        return f"ERROR 0x{error_code:08X}"
-    if flags & MOTOR_ENABLE_PENDING:
-        return f"ENABLE PENDING ({_motor_mode_text(status)})"
-    if flags & MOTOR_ENABLE_REQUESTED:
-        return "MIT RUN" if status == 2 else f"MODE {_motor_mode_text(status)}"
-    if flags & MOTOR_CONNECTED:
+def _motor_state_text(motor) -> str:
+    if motor.fault:
+        return f"ERROR 0x{motor.fault_code:08X}"
+    if motor.enable_pending:
+        return f"ENABLE PENDING ({MODE_NAMES.get(motor.mode, 'UNKNOWN')})"
+    if motor.enabled:
+        return "MIT RUN" if motor.mode == MODE_RUN else f"MODE {MODE_NAMES.get(motor.mode, 'UNKNOWN')}"
+    if motor.connected:
         return "ENCODER LIVE"
-    if flags & MOTOR_FEEDBACK_VALID:
-        return "STALE"
-    if flags & MOTOR_INITIALIZED:
-        return "NO RESPONSE"
-    return "NOT INITIALIZED"
+    return "NO RESPONSE"
+
+
+def _motor_flags(motor) -> int:
+    return ((MOTOR_CONNECTED if motor.connected else 0) | (MOTOR_SELECTED if motor.selected else 0)
+            | (MOTOR_ENABLED if motor.enabled else 0) | (MOTOR_FAULT if motor.fault else 0))
 
 
 def _quaternion_to_rpy_deg(w: float, x: float, y: float, z: float) -> tuple[float | None, ...]:
@@ -150,28 +131,31 @@ class WebControlService:
                      or time.monotonic() - self.control_received_at > CONTROL_TIMEOUT_S)):
             self.disable_all()
 
+    def _push(self, *, trace=None):
+        """Send the twelve targets, the shared gains and the requested motors.
+
+        Call with ``self._lock`` held. The firmware disarms every motor when the
+        set of requested motors changes, and the link re-arms the new set.
+        """
+        targets = [JointTarget(position_rad=self._targets[i], kp=self.kp, kd=self.kd)
+                   for i in range(12)]
+        return self.client.command(targets, sorted(self._requested_motor_ids), trace=trace)
+
+    def targets(self) -> tuple[float, ...]:
+        with self._lock:
+            return tuple(self._targets[i] for i in range(12))
+
     def set_targets(self, positions, *, trace=None) -> None:
         positions = tuple(float(x) for x in positions)
         if len(positions) != 12 or not all(math.isfinite(x) for x in positions):
             raise ValueError("exactly twelve finite CAN-order positions required")
-        targets = {}
-        commands = []
         with self._lock:
             for motor_id, value in enumerate(positions):
-                joint = JOINT_BY_ID[motor_id]
-                low, high = self.joint_limits(joint.motor_id)
-                targets[motor_id] = max(low, min(high, value))
-                commands.append(MotorCommand(
-                    motor_id=motor_id, control_mode=CONTROL_MIT,
-                    flags=(COMMAND_ENABLE if motor_id in self._requested_motor_ids else 0)
-                          | (COMMAND_FAULT_DAMPING if self.fault_damping else 0),
-                    position_rad=targets[motor_id], velocity_rad_s=0.,
-                    kp=self.kp, kd=self.kd, torque_nm=0.))
-            if trace is None:
-                self.client.set_all_mit(commands)
-            else:
-                self.control_revision = self.client.set_control_mit(commands, **trace)
-            self._targets = targets
+                low, high = self.joint_limits(motor_id)
+                self._targets[motor_id] = max(low, min(high, value))
+            revision = self._push(trace=trace)
+            if trace is not None:
+                self.control_revision = revision
 
     def handle_control_frame(self, frame: bytes) -> None:
         self.check_control_timeout()
@@ -209,8 +193,8 @@ class WebControlService:
             if joint.motor_id in selected_ids
             if (motor := by_id.get(joint.motor_id)) is None
             or not math.isfinite(motor.position_rad)
-            or not (motor.flags & MOTOR_CONNECTED)
-            or bool(motor.flags & MOTOR_FAULT)
+            or not motor.connected
+            or motor.fault
             or not (
                 self.joint_limits(joint.motor_id)[0]
                 <= motor.position_rad
@@ -218,43 +202,33 @@ class WebControlService:
             )
         ]
 
+    def _require_armable(self, state) -> None:
+        if state is None or not self.client.connected:
+            raise ValueError("no data from the STM; check the SPI link before enabling torque")
+        if not state.allow_mit:
+            raise ValueError("this firmware build cannot enable torque (MAIN1_ALLOW_MIT is OFF)")
+        if not state.ready:
+            down = ", ".join(bus.name.upper() for bus in state.buses[:2] if not bus.healthy)
+            raise ValueError(f"motor CAN bus is down ({down}); wait for it to recover")
+
     def enable_all(self) -> None:
         if self.fault_damping:
             raise ValueError("fault damping is latched; turn all torque OFF before rearming")
         state = self.client.latest_state()
-        if state is None or not (state.header.flags & STATE_CAN_READY):
-            raise ValueError("Teensy is still initializing; wait for READY before enabling torque")
+        self._require_armable(state)
         unavailable = self.unavailable_motor_ids()
         if unavailable:
             joined = ", ".join(map(str, unavailable))
             raise ValueError(f"valid feedback is required from all motors; unavailable IDs: {joined}")
 
-        by_id = {motor.motor_id: motor for motor in state.motors}
-        commands: list[MotorCommand] = []
-        targets: dict[int, float] = {}
-        for joint in JOINTS:
-            motor = by_id[joint.motor_id]
-            targets[joint.motor_id] = motor.position_rad
-            commands.append(
-                MotorCommand(
-                    motor_id=joint.motor_id,
-                    control_mode=CONTROL_MIT,
-                    flags=COMMAND_ENABLE,
-                    position_rad=motor.position_rad,
-                    velocity_rad_s=0.0,
-                    kp=self.kp,
-                    kd=self.kd,
-                    torque_nm=0.0,
-                )
-            )
-
         with self._lock:
             self.client.clear_emergency_stop()
             if getattr(self.client, "control_timeout_latched", False):
                 self.client.reset_control_timeout()
-            self.client.set_all_mit(commands)
-            self._targets = targets
+            for motor in state.motors:
+                self._targets[motor.motor_id] = motor.position_rad
             self._requested_motor_ids = set(JOINT_BY_ID)
+            self._push()
             self.emergency_stop = False
             self.torque_enabled = True
             self._enable_pending_until = time.monotonic() + 1.0
@@ -281,8 +255,8 @@ class WebControlService:
 
         if not enabled:
             with self._lock:
-                self.client.disable(motor_id)
                 self._requested_motor_ids.discard(motor_id)
+                self._push()
                 self.torque_enabled = bool(self._requested_motor_ids)
                 if not self.torque_enabled:
                     self._enable_pending_until = 0.0
@@ -291,8 +265,7 @@ class WebControlService:
             return
 
         state = self.client.latest_state()
-        if state is None or not (state.header.flags & STATE_CAN_READY):
-            raise ValueError("Teensy is still initializing; wait for READY before enabling torque")
+        self._require_armable(state)
         unavailable = self.unavailable_motor_ids({motor_id})
         if unavailable:
             raise ValueError(f"valid feedback is required from motor ID {motor_id}")
@@ -303,19 +276,14 @@ class WebControlService:
             if getattr(self.client, "control_timeout_latched", False):
                 self.client.reset_control_timeout()
             self._targets[motor_id] = motor.position_rad
-            self.client.set_mit(
-                motor_id,
-                position_rad=motor.position_rad,
-                velocity_rad_s=0.0,
-                kp=self.kp,
-                kd=self.kd,
-                torque_nm=0.0,
-                enable=True,
-            )
             self._requested_motor_ids.add(motor_id)
+            self._push()
             self.torque_enabled = True
             self.emergency_stop = False
+            # Changing the set re-arms every requested motor, 100 ms apart.
             self._enable_pending_until = time.monotonic() + 1.5
+            self._firmware_active_seen = False
+            self._firmware_arm_accepted = False
 
     def set_target(self, motor_id: int, display_position_rad: float) -> None:
         if isinstance(motor_id, bool) or motor_id not in JOINT_BY_ID:
@@ -327,16 +295,7 @@ class WebControlService:
         clamped = max(low, min(high, display_position_rad))
         with self._lock:
             self._targets[motor_id] = clamped
-            if motor_id in self._requested_motor_ids:
-                self.client.set_mit(
-                    motor_id,
-                    position_rad=clamped,
-                    velocity_rad_s=0.0,
-                    kp=self.kp,
-                    kd=self.kd,
-                    torque_nm=0.0,
-                    enable=True,
-                )
+            self._push()
 
     def set_gains(self, kp: float, kd: float) -> None:
         if not math.isfinite(kp) or not 0.0 <= kp <= 500.0:
@@ -346,24 +305,14 @@ class WebControlService:
 
         with self._lock:
             self.kp = 0.0 if self.fault_damping else kp
-            self.kd = 3.0 if self.fault_damping else kd
-            targets = tuple(self._targets[i] for i in range(12))
-        self.set_targets(targets)
+            self.kd = FAULT_DAMPING_KD if self.fault_damping else kd
+            self._push()
 
     def zero_all_targets(self) -> None:
         with self._lock:
             for motor_id in self._targets:
                 self._targets[motor_id] = 0.0
-            for motor_id in sorted(self._requested_motor_ids):
-                self.client.set_mit(
-                    motor_id,
-                    position_rad=0.0,
-                    velocity_rad_s=0.0,
-                    kp=self.kp,
-                    kd=self.kd,
-                    torque_nm=0.0,
-                    enable=True,
-                )
+            self._push()
 
     def emergency_stop_all(self) -> None:
         with self._lock:
@@ -379,37 +328,29 @@ class WebControlService:
         self.calibration.torque_off()
 
     def enter_fault_damping(self, state=None) -> None:
-        """Latch zero stiffness on surviving requested motors; never re-enable."""
+        """Latch zero stiffness and pure damping on the requested motors; never re-enable.
+
+        The set of requested motors is left alone: the STM disarms every motor
+        by itself when one of them faults, and changing the set would make it
+        drop and re-arm the survivors.
+        """
         state = self.client.latest_state() if state is None else state
         with self._lock:
             self.fault_damping = True
-            self.kp, self.kd = 0.0, 3.0
-            by_id = {m.motor_id: m for m in getattr(state, 'motors', [])}
-            self._requested_motor_ids.intersection_update(
-                i for i, m in by_id.items()
-                if m.flags & MOTOR_CONNECTED and m.flags & MOTOR_ENABLE_REQUESTED
-                and not m.flags & MOTOR_FAULT and not m.error_code
-                and m.status == MOTOR_MODE_RUN and math.isfinite(m.position_rad)
-                and m.last_rx_age_us <= 250000)
-            for i in self._requested_motor_ids:
-                self._targets[i] = by_id[i].position_rad
-            targets = tuple(self._targets[i] for i in range(12))
+            self.kp, self.kd = 0.0, FAULT_DAMPING_KD
+            for motor in getattr(state, "motors", ()):
+                if motor.motor_id in self._requested_motor_ids and math.isfinite(motor.position_rad):
+                    self._targets[motor.motor_id] = motor.position_rad
             self._enable_pending_until = 0.0
-        self.set_targets(targets)
+            self._push()
 
     def _sync_firmware_safety(self, state: object | None) -> None:
+        """Follow the STM: it may refuse to arm, or disarm by itself at any time."""
         if state is None:
             return
-        header = getattr(state, "header", None)
-        flags = getattr(header, "flags", 0)
-        if flags & STATE_FAULT_DAMPING:
-            if self.torque_enabled:
-                self.enter_fault_damping(state)
-            return
-        firmware_active = bool(flags & STATE_TORQUE_ACTIVE)
-        rearm_required = bool(flags & STATE_REARM_REQUIRED)
+        firmware_active = bool(state.torque_active)
+        rearm_required = bool(state.rearm_required)
         should_disable = False
-        pending_target_updates: list[tuple[int, float]] = []
         with self._lock:
             if self.torque_enabled and not rearm_required:
                 self._firmware_arm_accepted = True
@@ -432,33 +373,24 @@ class WebControlService:
                     self._firmware_active_seen = False
                     self._firmware_arm_accepted = False
                     should_disable = True
-            if self.torque_enabled and not firmware_active and not should_disable:
-                # Staggered arming takes several seconds. Pending motors must
+            if self.torque_enabled and not should_disable:
+                # Staggered arming takes over a second. Pending motors must
                 # follow their latest passive pose instead of moving toward
                 # the stale pose captured when ON was first pressed.
-                for motor in getattr(state, "motors", []):
+                moved = False
+                for motor in state.motors:
                     if (
                         motor.motor_id in self._requested_motor_ids
-                        and motor.status != MOTOR_MODE_RUN
+                        and not motor.running
                         and math.isfinite(motor.position_rad)
+                        and self._targets[motor.motor_id] != motor.position_rad
                     ):
                         self._targets[motor.motor_id] = motor.position_rad
-                        pending_target_updates.append(
-                            (motor.motor_id, motor.position_rad)
-                        )
+                        moved = True
+                if moved:
+                    self._push()
         if should_disable:
             self.client.disable_all()
-        else:
-            for motor_id, position_rad in pending_target_updates:
-                self.client.set_mit(
-                    motor_id,
-                    position_rad=position_rad,
-                    velocity_rad_s=0.0,
-                    kp=self.kp,
-                    kd=self.kd,
-                    torque_nm=0.0,
-                    enable=True,
-                )
 
     def handle_message(self, message: dict[str, object], *, controller=False, browser=None) -> None:
         message_type = message.get("type")
@@ -555,19 +487,18 @@ class WebControlService:
             kp = self.kp
             kd = self.kd
 
-        state_flags = state.header.flags if state is not None else 0
-        firmware_initializing = bool(state_flags & STATE_CAN_INITIALIZING)
-        firmware_ready = bool(state_flags & STATE_CAN_READY)
-        rearm_required = bool(state_flags & STATE_REARM_REQUIRED)
-        torque_active = bool(state_flags & STATE_TORQUE_ACTIVE)
+        firmware_ready = state is not None and state.ready
+        allow_mit = state is not None and state.allow_mit
+        rearm_required = state is None or state.rearm_required
+        torque_active = state is not None and state.torque_active
         if state is None or not self.client.connected:
             safety_state = "NO DATA"
-        elif firmware_initializing:
-            safety_state = "INITIALIZING"
-        elif state_flags & STATE_FAULT_DAMPING or self.fault_damping:
+        elif self.fault_damping:
             safety_state = "FAULT DAMPING"
         elif torque_active:
             safety_state = "MIT ACTIVE"
+        elif not allow_mit:
+            safety_state = "FIRMWARE TORQUE LOCKED"
         elif firmware_ready and rearm_required:
             safety_state = "READY / TORQUE OFF"
         elif firmware_ready:
@@ -590,6 +521,7 @@ class WebControlService:
                         "velocityRadS": None,
                         "torqueNm": None,
                         "iqCurrentA": None,
+                        "canBus": None,
                         "targetRad": targets[joint.motor_id],
                         "tempMosC": None,
                         "busVoltageV": None,
@@ -605,21 +537,18 @@ class WebControlService:
                 )
                 continue
 
-            position = motor.position_rad
-            position_value = _finite(position)
-            connected = bool(motor.flags & MOTOR_CONNECTED) and position_value is not None
+            position_value = _finite(motor.position_rad)
+            connected = motor.connected and position_value is not None
             connected_count += int(connected)
-            motor_torque_enabled = bool(motor.flags & MOTOR_ENABLE_REQUESTED) and (
-                motor.status == MOTOR_MODE_RUN
-            )
+            motor_torque_enabled = motor.running
             active_torque_count += int(motor_torque_enabled)
             low, high = self.joint_limits(joint.motor_id)
             motor_can_enable = (
                 firmware_ready
+                and allow_mit
                 and connected
                 and not self.fault_damping
-                and not bool(motor.flags & MOTOR_FAULT)
-                and position_value is not None
+                and not motor.fault
                 and low <= position_value <= high
             )
             motors.append(
@@ -629,23 +558,20 @@ class WebControlService:
                     "label": joint.label,
                     "leg": joint.leg,
                     "joint": joint.joint,
+                    "canBus": motor.bus,
                     "positionRad": position_value,
                     "positionDeg": None if position_value is None else math.degrees(position_value),
                     "velocityRadS": _finite(motor.velocity_rad_s),
                     "torqueNm": _finite(motor.torque_nm),
                     "iqCurrentA": _finite(motor.iq_current_a),
                     "targetRad": targets[joint.motor_id],
-                    "tempMosC": _finite(motor.temp_mos_c),
+                    "tempMosC": _finite(motor.temperature_c),
                     "busVoltageV": _finite(motor.bus_voltage_v),
-                    "ageMs": None
-                    if motor.last_rx_age_us == 0xFFFFFFFF
-                    else motor.last_rx_age_us / 1000.0,
-                    "status": motor.status,
-                    "flags": motor.flags,
-                    "errorCode": motor.error_code,
-                    "state": _motor_state_text(
-                        motor.flags, motor.error_code, motor.status
-                    ),
+                    "ageMs": _finite(motor.age_ms),
+                    "status": motor.mode,
+                    "flags": _motor_flags(motor),
+                    "errorCode": motor.fault_code,
+                    "state": _motor_state_text(motor),
                     "torqueRequested": joint.motor_id in requested_motor_ids,
                     "torqueEnabled": motor_torque_enabled,
                     "canEnableTorque": motor_can_enable,
@@ -681,9 +607,7 @@ class WebControlService:
             )
             roll, pitch, yaw = _quaternion_to_rpy_deg(*quaternion)
             imu_payload = {
-                "connected": bool(imu.flags & IMU_INITIALIZED)
-                and bool(imu.flags & IMU_SAMPLE_VALID)
-                and roll is not None,
+                "connected": imu.connected and roll is not None,
                 "rollDeg": roll,
                 "pitchDeg": pitch,
                 "yawDeg": yaw,
@@ -700,11 +624,10 @@ class WebControlService:
                 "accelerationX": _finite(imu.acceleration_x),
                 "accelerationY": _finite(imu.acceleration_y),
                 "accelerationZ": _finite(imu.acceleration_z),
-                "ageMs": None
-                if imu.last_rx_age_us == 0xFFFFFFFF
-                else imu.last_rx_age_us / 1000.0,
+                "ageMs": _finite(imu.age_ms),
                 "sampleCounter": imu.sample_counter,
-                "accuracy": imu.accuracy,
+                "accuracy": 0,
+                "temperatureC": _finite(imu.temperature_c),
             }
 
         state_age = self.client.state_age()
@@ -713,7 +636,9 @@ class WebControlService:
             "connected": self.client.connected,
             "connectedCount": connected_count,
             "expectedCount": len(JOINTS),
-            "canEnableTorque": not self.fault_damping and not unavailable and self.client.connected and firmware_ready,
+            "canEnableTorque": (not self.fault_damping and not unavailable and self.client.connected
+                                and firmware_ready and allow_mit),
+            "firmwareAllowsTorque": allow_mit,
             "faultDamping": self.fault_damping,
             "unavailableMotorIds": unavailable,
             "torqueEnabled": torque_active,
@@ -722,7 +647,7 @@ class WebControlService:
             "requestedTorqueCount": len(requested_motor_ids),
             "allTorqueEnabled": active_torque_count == len(JOINTS),
             "safetyState": safety_state,
-            "initializing": firmware_initializing,
+            "initializing": False,
             "rearmRequired": rearm_required,
             "emergencyStop": emergency_stop,
             "gains": {"kp": kp, "kd": kd},
@@ -732,13 +657,23 @@ class WebControlService:
             "controllerConnected": self.control_owner is not None,
             "telemetryLog": self.client.telemetry_recorder.status() if getattr(self.client, "telemetry_recorder", None) else None,
             "imu": imu_payload,
+            "power": None if state is None else power_snapshot(state.power),
+            "buses": [] if state is None else buses_snapshot(state.buses),
             "stats": {
                 "stateHz": stats.state_hz,
                 "rttMs": stats.rtt_ms,
                 "receivedPackets": stats.received_packets,
                 "droppedPackets": stats.dropped_packets,
                 "invalidPackets": stats.invalid_packets,
+                "lateCycles": stats.late_cycles,
+                "maxLateMs": stats.max_late_ms,
+                "realtime": stats.realtime,
                 "lastError": stats.last_error,
+                # Counted by the STM itself.
+                "stmSequence": None if state is None else state.sequence,
+                "stmRejectedCommands": None if state is None else state.rejected_commands,
+                "stmTransportErrors": None if state is None else state.transport_errors,
+                "stmLoopMaxUs": None if state is None else state.loop_max_us,
             },
         }
 
@@ -751,7 +686,7 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         hardware_client.disable_all()
-        recorder = TelemetryRecorder(Path(__file__).resolve().parents[2] / "logs" / "telemetry")
+        recorder = TelemetryRecorder(Path(__file__).resolve().parents[2] / "logs" / "telemetry" / "main1")
         hardware_client.telemetry_recorder = recorder
         hardware_client.start()
         async def calibration_loop():
@@ -798,6 +733,7 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
         snapshot = service.snapshot()
         imu = snapshot["imu"]
         assert isinstance(imu, dict)
+        power = snapshot["power"] or {}
         return JSONResponse(
             {
                 "ok": True,
@@ -813,6 +749,12 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
                 "safetyState": snapshot["safetyState"],
                 "faultDamping": snapshot["faultDamping"],
                 "rearmRequired": snapshot["rearmRequired"],
+                "firmwareAllowsTorque": snapshot["firmwareAllowsTorque"],
+                "powerConnected": bool(power.get("connected")),
+                "batteryVoltageV": power.get("batteryVoltageV"),
+                "motorVoltageV": power.get("motorVoltageV"),
+                "powerFaults": power.get("faults", []),
+                "canBuses": {bus["name"]: bus["healthy"] for bus in snapshot["buses"]},
             }
         )
 
@@ -850,18 +792,20 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
             deadline = time.monotonic()
             while True:
                 service.check_control_timeout()
-                service._sync_firmware_safety(hardware_client.latest_state())
-                packet, received_ns = hardware_client.latest_state_frame()
-                if packet:
+                state = hardware_client.latest_state()
+                service._sync_firmware_safety(state)
+                if state is not None:
                     # Drain completed acknowledgements independently of the
                     # latest target revision, so a slow reader cannot hide an
                     # earlier command's echo when the next target arrives.
                     traces = hardware_client.take_control_echoes()
                     if not traces:
                         traces = [hardware_client.control_trace(service.control_revision)]
+                    extra = dict(targets=service.targets(), kp=service.kp, kd=service.kd,
+                                 fault_damping=service.fault_damping)
                     async with write_lock:
                         for trace in traces:
-                            await websocket.send_bytes(encode_control_state(packet, received_ns, trace))
+                            await websocket.send_bytes(encode_control_state(state, trace, **extra))
                 deadline += .005
                 await asyncio.sleep(max(0., deadline - time.monotonic()))
                 if time.monotonic() - deadline > .005:
@@ -908,22 +852,24 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
     return app
 
 
-app = create_app()
-
-
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Pochi UDP-to-WebSocket control server")
+    parser = argparse.ArgumentParser(description="Pochi web control server (SPI link to the main_1 STM32)")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--command-host", default="127.0.0.1")
-    parser.add_argument("--command-port", type=int, default=15000)
-    parser.add_argument("--state-host", default="0.0.0.0")
-    parser.add_argument("--state-port", type=int, default=15001)
+    parser.add_argument("--device", default="/dev/spidev0.0", help="spidev node of the STM link")
+    parser.add_argument("--speed-hz", type=int, default=8_000_000)
+    parser.add_argument("--rt-priority", type=int, default=40,
+                        help="SCHED_FIFO priority of the SPI thread; 0 keeps the default scheduler")
+    parser.add_argument("--sim", action="store_true",
+                        help="no robot: answer with a simulated link (GUI and API development)")
     args = parser.parse_args()
+    link = None
+    if args.sim:
+        from pochi_client.sim_link import SimLink
+        link = SimLink()
     configured_client = PochiClient(
-        command_address=(args.command_host, args.command_port),
-        state_bind=(args.state_host, args.state_port),
-        calibration_path=CALIBRATION_PATH,
+        link, device=args.device, speed_hz=args.speed_hz, rt_priority=args.rt_priority,
+        calibration_path=None if args.sim else CALIBRATION_PATH,
     )
     uvicorn.run(create_app(configured_client), host=args.host, port=args.port, ws_per_message_deflate=False)
 

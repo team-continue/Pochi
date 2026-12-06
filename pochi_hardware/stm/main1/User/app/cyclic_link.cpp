@@ -6,6 +6,20 @@
 #include "app/power_monitor.hpp"
 
 namespace main1 {
+namespace {
+
+cycle::BusState bus_state(FDCAN_HandleTypeDef *bus, const can_io::Monitor &monitor)
+{
+    const auto ecr = bus->Instance->ECR;
+    return {static_cast<uint8_t>(ecr), static_cast<uint8_t>((ecr >> 8) & 0x7f), monitor.last_error,
+            static_cast<uint8_t>((monitor.error_passive ? cycle::kBusErrorPassive : 0) |
+                                 (monitor.warning ? cycle::kBusWarning : 0) |
+                                 (monitor.bus_off ? cycle::kBusOff : 0) |
+                                 (monitor.started ? cycle::kBusStarted : 0)),
+            monitor.recoveries, monitor.rx_lost};
+}
+
+}  // namespace
 
 cycle::LedLevels CyclicLink::led_levels(const MotorBus &motors, uint32_t now) const
 {
@@ -41,48 +55,41 @@ void CyclicLink::prepare_state(cycle::Frame &frame, MotorBus &motors, const ImuA
                                const PowerMonitor &power, uint32_t now)
 {
     ++state_sequence_;
-    const bool counter_slot = (state_sequence_ & 15u) == 0;
     const auto status = motors.status(now);
-    const uint8_t flags = (status.have_command ? 1 : 0) | (status.command_fresh ? 2 : 0) |
-                          (status.allow_mit ? 4 : 0) | (status.require_zero ? 8 : 0);
+    uint8_t flags = (status.have_command ? cycle::kHaveCommand : 0) |
+                    (status.command_fresh ? cycle::kCommandFresh : 0) |
+                    (status.allow_mit ? cycle::kAllowMit : 0) |
+                    (status.require_zero ? cycle::kRequireZero : 0);
+#ifdef MAIN1_CAN_SCAN
+    flags |= cycle::kScanBuild;
+#endif
     frame.fill(0);
     cycle::state_header(frame, flags, state_sequence_, status.accepted_sequence, now,
-                        status.enabled, status.healthy_buses);
-    for (std::size_t slot = 0; slot < cycle::kMotors; ++slot) {
-        const auto feedback = motors.feedback(slot, now);
-        cycle::encode_motor(frame.data() + cycle::kHeader + slot * cycle::kMotorBytes,
-                            feedback.data, feedback.valid, feedback.mechanical_us, now);
-    }
-
-    using Kind = MotorBus::Diagnostic::Kind;
-    const auto detail = motors.take_diagnostic(now, counter_slot);
-    if (detail.kind != Kind::None) {
-        const auto kind = detail.kind == Kind::Fault ? cycle::Fault :
-                          detail.kind == Kind::ParameterError ? cycle::ParameterError :
-                                                               cycle::Parameter;
-        const auto age = static_cast<uint8_t>(std::min((now - detail.timestamp) / 10000u,
-                                                       uint32_t{254}));
-        cycle::encode_diagnostic(frame, kind, detail.slot, age, detail.data);
-    }
-    cycle::encode_imu(frame, attitude.latest_100hz(now));
-    const bool power_healthy = power.healthy();
-    cycle::encode_power(frame, power.snapshot(), power.address(), now, power_healthy);
-    if (counter_slot && detail.kind == Kind::None) {
-        CanBytes counters{};
-        le::put16(counters.data(), static_cast<uint16_t>(rejected_));
-        le::put16(counters.data() + 2, static_cast<uint16_t>(dma_.transport_errors()));
-        le::put16(counters.data() + 4, static_cast<uint16_t>(motors.rx_lost()));
-        le::put16(counters.data() + 6, static_cast<uint16_t>(power.rx_lost()));
-        cycle::encode_diagnostic(frame, cycle::Counters, 0, 0, counters);
-    }
+                        status.enabled, status.selected);
 #ifdef MAIN1_CAN_SCAN
-    {
-        const auto index = state_sequence_ % 6u;
-        cycle::encode_diagnostic(frame, index < 4 ? cycle::ScanSeen : cycle::ScanBus,
-                                 static_cast<uint8_t>(index < 4 ? index : index - 4), 0,
-                                 motors.scan_report(index));
+    // The scan build has no motor rows; the six scan reports take their place.
+    for (std::size_t index = 0; index < 6; ++index) {
+        const auto report = motors.scan_report(index);
+        std::copy(report.begin(), report.end(),
+                  frame.begin() + cycle::kMotorOffset + index * report.size());
+    }
+#else
+    for (std::size_t slot = 0; slot < cycle::kMotors; ++slot) {
+        cycle::encode_motor(frame.data() + cycle::kMotorOffset + slot * cycle::kMotorBytes,
+                            motors.feedback(slot, now), now);
     }
 #endif
+    cycle::encode_imu(frame, attitude.latest_100hz(now));
+    for (std::size_t i = 0; i < layout::kMotorBuses; ++i) {
+        cycle::encode_bus(frame, i, bus_state(motors.bus(i), motors.monitor(i)));
+    }
+    cycle::encode_bus(frame, layout::kMotorBuses, bus_state(power.bus(), power.monitor()));
+    cycle::encode_power(frame, power.snapshot(), power.address(), now, power.monitor().started,
+                        power.healthy());
+    cycle::encode_counters(frame, {static_cast<uint16_t>(rejected_),
+                                   static_cast<uint16_t>(dma_.transport_errors()),
+                                   static_cast<uint16_t>(std::min<uint32_t>(loop_max_us_, 0xffff))});
+    loop_max_us_ = 0;
     cycle::finish(frame);
 }
 

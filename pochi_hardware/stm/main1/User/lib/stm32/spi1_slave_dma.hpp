@@ -8,7 +8,8 @@ namespace main1 {
 
 class Spi1SlaveDma {
 public:
-    using Buffer = std::array<uint8_t, 192>;
+    // One cyclic frame; CyclicLink asserts that this matches the protocol.
+    using Buffer = std::array<uint8_t, 808>;
 
     Spi1SlaveDma(SPI_HandleTypeDef &spi, GPIO_TypeDef *nss_port, uint16_t nss_pin)
         : spi_(spi), nss_port_(nss_port), nss_pin_(nss_pin) {}

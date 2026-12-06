@@ -1,68 +1,11 @@
 from __future__ import annotations
 
-import socket
-import threading
 import time
 
 import pytest
 
-from pochi_client import (
-    COMMAND_ENABLE,
-    CONTROL_MIT,
-    Header,
-    ImuState,
-    JOINTS,
-    JOINT_BY_NAME,
-    MotorState,
-    PochiClient,
-    StatePacket,
-    decode_command,
-    encode_state,
-)
-from pochi_client.protocol import IMU_STATE_RECORD, MOTOR_STATE_RECORD
-
-
-def free_udp_port() -> int:
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-    finally:
-        sock.close()
-
-
-def fake_state(sequence: int, command_sequence: int) -> StatePacket:
-    motors = [
-        MotorState(
-            motor_id=motor_id,
-            status=2,
-            flags=0x27,
-            error_code=0,
-            last_rx_age_us=100,
-            position_rad=motor_id * 0.01,
-            velocity_rad_s=0.0,
-            torque_nm=0.0,
-            temp_mos_c=30.0,
-            temp_rotor_c=float("nan"),
-            bus_voltage_v=float("nan"),
-            iq_current_a=float("nan"),
-            rotation_count=-(2**31),
-            command_position_rad=0.0,
-            command_velocity_rad_s=0.0,
-            command_kp=0.0,
-            command_kd=0.0,
-            command_torque_nm=0.0,
-            command_sequence=command_sequence,
-        )
-        for motor_id in range(12)
-    ]
-    return StatePacket(
-        Header(2, 1, sequence, int(time.monotonic() * 1e6),
-               MOTOR_STATE_RECORD.size * 12 + IMU_STATE_RECORD.size, 12),
-        motors,
-        ImuState(flags=7, quaternion_w=1.0, quaternion_x=0.0,
-                 quaternion_y=0.0, quaternion_z=0.0),
-    )
+from pochi_client import JOINTS, JOINT_BY_NAME, JointTarget, PochiClient
+from pochi_client.sim_link import ALL, SimLink
 
 
 def test_joint_ids_follow_foot_to_body_wiring_order() -> None:
@@ -84,59 +27,68 @@ def test_joint_ids_follow_foot_to_body_wiring_order() -> None:
     assert [joint.motor_id for joint in JOINTS] == list(range(12))
 
 
-def test_client_sends_atomic_commands_and_receives_state() -> None:
-    command_port = free_udp_port()
-    state_port = free_udp_port()
-    stop = threading.Event()
-    seen_commands = []
-
-    def fake_bridge() -> None:
-        command_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        state_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        command_socket.bind(("127.0.0.1", command_port))
-        command_socket.settimeout(0.05)
-        state_sequence = 0
-        try:
-            while not stop.is_set():
-                try:
-                    packet, _ = command_socket.recvfrom(2048)
-                except socket.timeout:
-                    continue
-                command = decode_command(packet)
-                seen_commands.append(command)
-                state_socket.sendto(
-                    encode_state(fake_state(state_sequence, command.header.sequence)),
-                    ("127.0.0.1", state_port),
-                )
-                state_sequence += 1
-        finally:
-            command_socket.close()
-            state_socket.close()
-
-    thread = threading.Thread(target=fake_bridge, daemon=True)
-    thread.start()
-    client = PochiClient(
-        command_address=("127.0.0.1", command_port),
-        state_bind=("127.0.0.1", state_port),
-        command_hz=100.0,
-    )
-    try:
-        client.start()
-        assert client.wait_for_state(1.0) is not None
-        client.set_mit("front_left_hip", position_rad=0.3, velocity_rad_s=0.0,
-                       kp=20.0, kd=0.5, torque_nm=0.0)
+def test_client_drives_the_link_thread_and_reads_state() -> None:
+    link = SimLink()
+    client = PochiClient(link)
+    with client:
+        state = client.wait_for_state(1.0)
+        assert state is not None and len(state.motors) == 12 and not state.torque_active
+        assert link.want_enable == 0  # Starting never enables torque.
+        targets = [JointTarget()] * 12
+        targets[2] = JointTarget(position_rad=0.3, kp=20.0, kd=0.5)
+        client.command(targets, [JOINT_BY_NAME["front_left_hip"].motor_id])
         deadline = time.monotonic() + 1.0
-        while time.monotonic() < deadline:
-            if any(command.motors[2].flags & COMMAND_ENABLE for command in seen_commands):
-                break
+        while time.monotonic() < deadline and not client.latest_state().motors[2].running:
             time.sleep(0.005)
-        enabled = next(command for command in seen_commands if command.motors[2].flags & COMMAND_ENABLE)
-        assert len(enabled.motors) == 12
-        assert enabled.motors[2].control_mode == CONTROL_MIT
-        assert enabled.motors[2].position_rad == pytest.approx(0.3)
-        assert client.connected
-        assert client.stats().received_packets > 0
-    finally:
-        client.close()
-        stop.set()
-        thread.join(timeout=1.0)
+        state = client.latest_state()
+        assert state.enabled_mask == 1 << 2 and state.motors[2].running
+        assert state.motors[2].position_rad == pytest.approx(0.3)
+        assert client.connected and client.stats().received_packets > 0
+    assert link.want_enable == 0  # Closing turns every motor off first.
+
+
+@pytest.mark.parametrize("targets, ids", [
+    ([JointTarget()] * 11, []),
+    ([JointTarget(position_rad=float("nan"))] + [JointTarget()] * 11, []),
+    ([JointTarget(kp=float("inf"))] + [JointTarget()] * 11, []),
+    ([JointTarget()] * 12, [12]),
+    ([JointTarget()] * 12, [-1]),
+    ([JointTarget()] * 12, [True]),
+])
+def test_invalid_commands_change_nothing(targets, ids) -> None:
+    link = SimLink()
+    client = PochiClient(link)
+    client.command([JointTarget(position_rad=0.1)] * 12, [3])
+    before = (list(link.targets), link.want_enable)
+    with pytest.raises(ValueError):
+        client.command(targets, ids)
+    assert (list(link.targets), link.want_enable) == before
+
+
+def test_emergency_stop_latches_until_cleared() -> None:
+    link = SimLink()
+    client = PochiClient(link)
+    targets = [JointTarget()] * 12
+    client.command(targets, range(12))
+    link.step()
+    assert client.latest_state().enabled_mask == ALL
+    client.emergency_stop()
+    link.step()
+    assert link.stop_flag and client.latest_state().enabled_mask == 0
+    client.command(targets, range(12))
+    link.step()
+    assert client.enable_mask == 0 and client.latest_state().enabled_mask == 0
+    client.clear_emergency_stop()
+    client.command(targets, range(12))
+    link.step()
+    assert client.latest_state().enabled_mask == ALL
+
+
+def test_state_is_not_connected_until_a_frame_arrives_and_goes_stale() -> None:
+    link = SimLink()
+    client = PochiClient(link, state_timeout=0.05)
+    assert client.latest_state() is None and not client.connected
+    link.step()
+    assert client.connected
+    time.sleep(0.08)
+    assert not client.connected

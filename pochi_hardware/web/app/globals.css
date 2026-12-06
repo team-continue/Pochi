@@ -940,3 +940,20 @@ button {
   .joystick-readout { grid-column: 1 / -1; grid-row: 2; flex-direction: row; flex-wrap: wrap; justify-content: center; font-size: 12px; }
   .joystick-stick-wrap > small { font-size: 10px; }
 }
+
+/* Power board, CAN buses and SPI link (read-only). */
+.power-panel h3 { margin: 22px 0 8px; font-size: 14px; color: #cbd5e1; }
+.power-ok { color: #6ee7b7; }
+.power-bad { color: #fca5a5; }
+.power-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.power-tiles > div { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid #2a3a51; border-radius: 8px; background: #17253b; }
+.power-tiles span { font-size: 11px; color: #aab9cd; }
+.power-tiles strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.power-outputs { display: flex; gap: 8px; flex-wrap: wrap; }
+.power-chip { padding: 4px 10px; border: 1px solid #40516b; border-radius: 999px; font-size: 12px; color: #94a3b8; }
+.power-chip.on { border-color: rgb(52 211 153 / 45%); background: rgb(16 185 129 / 12%); color: #6ee7b7; }
+.power-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.power-table th, .power-table td { padding: 6px 8px; border-top: 1px solid #2a3a51; text-align: left; white-space: nowrap; }
+.power-table th { color: #aab9cd; font-weight: 500; border-top: 0; }
+.power-raw { font-family: ui-monospace, monospace; }
+.power-panel { overflow-x: auto; }

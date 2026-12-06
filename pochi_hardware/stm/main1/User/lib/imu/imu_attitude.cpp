@@ -22,6 +22,12 @@ void normalize(Quaternion &q)
 
 void ImuAttitude::update(const ImuSample &sample)
 {
+    for (std::size_t i = 0; i < 3; ++i) {
+        gyro_sum_[i] += sample.gyro[i];
+        accel_sum_[i] += sample.accel[i];
+    }
+    ++summed_;
+    fused_.temperature = sample.temperature;
     const uint32_t delta_us = sample.timestamp_us - fused_.timestamp_us;
     float ax = sample.accel[0] * kAccelScale;
     float ay = sample.accel[1] * kAccelScale;
@@ -97,6 +103,15 @@ void ImuAttitude::publish(uint32_t now_us)
     if (now_us - fused_.timestamp_us >= kFreshUs) {
         fused_.valid = false;
     }
+    if (summed_ != 0) {
+        for (std::size_t i = 0; i < 3; ++i) {
+            fused_.gyro[i] = gyro_sum_[i] * (kGyroScale / summed_);
+            fused_.accel[i] = accel_sum_[i] * (kAccelScale / summed_);
+        }
+    }
+    fused_.samples = summed_;
+    gyro_sum_ = accel_sum_ = {};
+    summed_ = 0;
     published_ = fused_;
 }
 

@@ -1,81 +1,87 @@
-"""Fault injection without a robot: real firmware state machine + host service."""
+"""Fault handling without a robot: host service, control wire and the walk script.
+
+The STM has no damping mode of its own: when a motor faults it turns every
+motor off. What is left on the host is a latch that keeps stiffness at zero.
+"""
 import asyncio
+import csv
 from contextlib import nullcontext
-from dataclasses import replace
 from pathlib import Path
-import subprocess
 
 import pytest
 
-from pochi_client.protocol import STATE_FAULT_DAMPING, STATE_CAN_READY, STATE_TORQUE_ACTIVE
-from pochi_client.control_wire import state_snapshot
-from pochi_hardware.web.server import WebControlService
-from test_control_path import TraceClient
+from fakes import ALL, rig
+from pochi_client.control_wire import decode_control_state, encode_control_state, state_snapshot
 import run_walk_hardware as walk
 from test_walk_v19 import args
 
 
-def running_client():
-    client = TraceClient()
-    service = WebControlService(client)
+def running():
+    link, client, service = rig()
     service.enable_all()
-    client.state.header = replace(client.state.header, flags=STATE_CAN_READY | STATE_TORQUE_ACTIVE)
-    for m in client.state.motors:
-        m.flags |= 8
-    return client, service
+    link.show(active=True, rearm=False, velocity=0.1, torque=0.2, iq=0.4)
+    return link, client, service
 
 
-def test_abort_latches_zero_stiffness_and_does_not_enable_faulty_or_previously_off_motor():
-    client, service = running_client()
-    client.state.motors[6].flags |= 64
-    client.state.motors[6].error_code = 0x20002
-    client.state.motors[9].flags &= ~2  # CAN lost
-    client.state.motors[0].flags &= ~8  # Already off: must not re-enable.
+def test_abort_latches_zero_stiffness_and_never_rearms():
+    link, client, service = running()
+    positions = [0.2] * 12
+    link.show(positions, active=True, rearm=False, velocity=0.1)
     service.enter_fault_damping()
-    assert service._requested_motor_ids == set(range(12)) - {0, 6, 9}
-    for i, cmd in client.commands.items():
-        assert cmd['enable'] == (i in service._requested_motor_ids)
-        assert (cmd['kp'], cmd['kd'], cmd['velocity_rad_s'], cmd['torque_nm']) == (0, 3, 0, 0)
+    # The requested set is untouched: changing it would make the STM re-arm the survivors.
+    assert link.want_enable == ALL and service._requested_motor_ids == set(range(12))
+    for row in link.targets:
+        assert row == pytest.approx((0.2, 0, 0, 3, 0))  # hold the live pose, pure damping
     service.set_gains(140, 1.5)
-    assert service.kp == 0 and service.kd == 3
+    assert service.kp == 0 and service.kd == 3 and link.targets[0][2:4] == (0, 3)
     with pytest.raises(ValueError, match='latched'):
         service.enable_all()
     with pytest.raises(ValueError, match='latched'):
         service.set_motor_enabled(6, True)
-    # Further CAN loss shrinks the set. A recovered motor never returns.
-    client.state.motors[1].flags &= ~2
-    client.state.motors[6].flags &= ~64
-    client.state.motors[6].error_code = 0
+    assert link.want_enable == ALL
+
+
+def test_motor_fault_makes_the_stm_drop_torque_and_the_service_follows():
+    link, client, service = running()
+    assert service.snapshot()['torqueEnabled']
+    link.show(active=False, rearm=True)
+    link.patch(6, faults=0x20002)
+    snapshot = service.snapshot()
+    assert not service.torque_enabled and link.want_enable == 0
+    assert not snapshot['torqueEnabled'] and not snapshot['canEnableTorque']
+    assert snapshot['unavailableMotorIds'] == [6]
+    assert snapshot['motors'][6]['state'] == 'ERROR 0x00020002'
+    with pytest.raises(ValueError, match='unavailable IDs: 6'):
+        service.enable_all()
+
+
+def test_latch_propagates_to_binary_and_browser_and_stop_wins():
+    link, client, service = running()
     service.enter_fault_damping()
-    assert 1 not in service._requested_motor_ids and 6 not in service._requested_motor_ids
-
-
-def test_firmware_latch_propagates_to_binary_and_browser_and_stop_wins():
-    client, service = running_client()
-    client.state.header = replace(client.state.header, flags=client.state.header.flags | STATE_FAULT_DAMPING)
     snapshot = service.snapshot()
     assert snapshot['faultDamping'] and snapshot['safetyState'] == 'FAULT DAMPING'
     assert not snapshot['canEnableTorque']
     assert all(not m['canEnableTorque'] for m in snapshot['motors'])
-    binary = state_snapshot(client.state, dict(server_sent_ns=10, state_rx_ns=5))
+    wire = encode_control_state(client.latest_state(), {}, fault_damping=service.fault_damping)
+    binary = state_snapshot(*decode_control_state(wire))
     assert binary['faultDamping'] and binary['safetyState'] == 'FAULT DAMPING'
     assert not binary['canEnableTorque']
     service.disable_all()
-    # Stale firmware state after OFF must not restart the service's latch/commands.
-    service._sync_firmware_safety(client.state)
-    assert not service.fault_damping and not service.torque_enabled and client.disabled
+    # Stale state after OFF must not restart the service's latch/commands.
+    service._sync_firmware_safety(client.latest_state())
+    assert not service.fault_damping and not service.torque_enabled and link.want_enable == 0
     assert not service._requested_motor_ids
     service.emergency_stop_all()
-    assert client.stopped
+    assert link.stop_flag
 
 
 def test_control_timeout_still_disables_fault_damping():
-    client, service = running_client()
+    link, client, service = running()
     service.enter_fault_damping()
     service.control_owner = object()
     service.control_received_at = 0
     service.check_control_timeout()
-    assert client.disabled and not service.torque_enabled
+    assert link.want_enable == 0 and not service.torque_enabled
 
 
 @pytest.mark.parametrize('failure', [None, 'stale', 'csv'])
@@ -114,113 +120,6 @@ def test_abort_wait_keeps_heartbeat_and_log_until_explicit_quit(monkeypatch, arg
     assert result == (1 if failure == 'stale' else 130)
 
 
-def test_real_firmware_fault_state_machine_with_stubbed_can(tmp_path):
-    source_dir = Path(__file__).resolve().parents[1] / 'firmware/teensy41_test/src'
-    (tmp_path/'Arduino.h').write_text('''#pragma once
-#include <cstdint>
-#include <algorithm>
-inline uint32_t fake_us=1000000;
-inline uint32_t micros(){return fake_us;}
-inline uint32_t millis(){return fake_us/1000;}
-inline void delay(int){}
-template<class T> T constrain(T x,T low,T high){return std::max(low,std::min(high,x));}
-''')
-    (tmp_path/'FlexCAN_T4.h').write_text('''#pragma once
-#include <cstdint>
-constexpr int CAN3=0,RX_SIZE_256=0,TX_SIZE_16=0;
-struct CAN_message_t { struct {bool extended=true;} flags; uint8_t len=8; uint32_t id=0; uint8_t buf[8]={}; };
-template<int,int,int> struct FlexCAN_T4 {
- void begin(){} void setBaudRate(int){} void setMaxMB(int){} void enableFIFO(){}
- template<class T> void onReceive(T){} void enableFIFOInterrupt(){}
-};
-''')
-    (tmp_path/'fake_motor.h').write_text('''#pragma once
-#include "FlexCAN_T4.h"
-constexpr int move_control_mode=0,Communication_Type_GetSingleParameter=17,Communication_Type_MotorRequest=2;
-enum class ActuatorType {ROBSTRIDE_02};
-template<int,int,int> struct RoboStride {
- template<class... T> explicit RoboStride(T...){}
- bool fault=false; int stops=0,enables=0,clears=0,sends=0;
- float kp=-1,kd=-1,vel=-1,torque=-1;
- struct {float position_rad=0,velocity_rad_s=0,torque_nm=0,temp_mos=0;} feedback;
- struct {struct {float data=0;} iqf,mechPos;} drw;
- bool hasFault() const {return fault;}
- uint32_t errorCode() const {return fault?0x20002:0;}
- uint8_t statusPattern(){return 2;}
- bool stopMotorNonBlocking(bool clear){++stops;clears+=clear;return true;}
- bool enableMotorNonBlocking(){++enables;return true;}
- bool setRunModeNonBlocking(int){return true;}
- bool requestParameterNonBlocking(uint16_t){return true;}
- bool setCanFrame(const CAN_message_t&){return false;}
- float rawToJointPosition(float x){return x;}
- bool sendMitCommand(float,float v,float p,float d,float t){++sends;vel=v;kp=p;kd=d;torque=t;return true;}
-};
-''')
-    # Exercise the actual state-machine implementation, replacing only CAN I/O.
-    (tmp_path/'can3_under_test.h').write_text((source_dir/'can3.h').read_text().replace('#include "robostride.h"', '#include "fake_motor.h"'))
-    (tmp_path/'test.cc').write_text(r'''
-#include <cassert>
-#include "can3_under_test.h"
-using namespace can3_detail;
-void setup() {
- fault_damping=false; ready=true; arm_granted=true; rearm_required=false;
- has_command=true; emergency_stop=false; was_host_communication_alive=true;
- last_command_ms=millis(); initialization_pass_complete=true;
- armed_enable_mask=kAllMotorMask; previous_enable_mask=kAllMotorMask;
- arm_granted_us=fake_us-500000; run_mode_lost=false;
- for(size_t i=0;i<CAN3_MOTOR_COUNT;++i){
-  initialized[i]=encoder_valid[i]=effective_enabled[i]=enable_confirmed[i]=true;
-  encoder_position_rad[i]=0; last_rx_us[i]=fake_us;
-  reported_mode_status[i]=kMotorModeRun; enable_confirmed_us[i]=fake_us-500000;
-  commands[i]={};commands[i].motor_id=i;commands[i].control_mode=CAN3_CONTROL_MIT;
-  commands[i].flags=CAN3_COMMAND_ENABLE;commands[i].kp=140;commands[i].kd=1.5;
-  motors[i].fault=false;motors[i].stops=motors[i].clears=motors[i].enables=motors[i].sends=0;
- }
-}
-int main(){
- setup();motors[6].fault=true;
- update_safety_state(fake_us);
- assert(fault_damping && ready && arm_granted && !rearm_required);
- assert(armed_enable_mask==(kAllMotorMask & ~(1<<6)));
- assert(motors[6].stops==1 && motors[6].clears==0);
- // Subsequent normal host targets/gains cannot restore stiffness or add ID6.
- Can3MitCommand incoming[12];for(int i=0;i<12;++i){incoming[i]=commands[i];incoming[i].kp=140;incoming[i].kd=1.5;incoming[i].velocity_rad_s=10;incoming[i].torque_nm=10;}
- motors[6].fault=false;
- assert(can3_apply_commands(incoming,12,5,false));
- assert(!(armed_enable_mask & (1<<6)));
- for(int i=0;i<12;++i){assert(commands[i].kp==0 && commands[i].kd==3 && commands[i].velocity_rad_s==0 && commands[i].torque_nm==0);}
- // Run a complete real scheduler cycle; only eleven actual damping frames.
- last_slot_us=fake_us-1000;
- for(int i=0;i<12;++i){can3_loop();fake_us+=1000;}
- for(int i=0;i<12;++i){assert(motors[i].enables==0);assert(motors[i].clears==0);if(i!=6){assert(motors[i].sends==1 && motors[i].kp==0 && motors[i].kd==3 && motors[i].vel==0 && motors[i].torque==0);}}
- last_rx_us[9]=fake_us-kConnectionTimeoutUs-1;
- update_safety_state(fake_us);assert(!(armed_enable_mask & (1<<9)) && fault_damping);
- // Explicit E-STOP overrides latch and stops all motors.
- assert(can3_apply_commands(incoming,12,6,true));
- assert(!fault_damping && !arm_granted && rearm_required && !ready);
- for(int i=0;i<12;++i)assert(motors[i].stops>0);
- setup();run_mode_lost=true;enable_confirmed[6]=effective_enabled[6]=false;
- update_safety_state(fake_us);assert(fault_damping && !(armed_enable_mask & (1<<6)));
- // Explicit OFF clears latch through initialization; future ON still needs READY.
- for(int i=0;i<12;++i){incoming[i]=commands[i];incoming[i].flags=0;}
- assert(can3_apply_commands(incoming,12,7,false));assert(!fault_damping && !arm_granted && !ready);
- setup();motors[6].fault=true;update_safety_state(fake_us);
- fake_us+=51000;update_safety_state(fake_us);
- assert(!fault_damping && !ready && !arm_granted && rearm_required);
- // Software-only abort uses the command bit, without an actuator fault.
- setup();for(int i=0;i<12;++i){incoming[i]=commands[i];incoming[i].flags|=CAN3_COMMAND_FAULT_DAMPING;}
- assert(can3_apply_commands(incoming,12,8,false));assert(fault_damping && armed_enable_mask==kAllMotorMask);
- // Failed/pending axes must not be enabled by fallback during partial arming.
- setup();enable_confirmed[11]=effective_enabled[11]=false;motors[6].fault=true;
- update_safety_state(fake_us);assert(fault_damping && !(armed_enable_mask & (1<<11)));
-}
-''')
-    executable=tmp_path/'firmware_test'
-    subprocess.run(['g++','-std=c++17','-Wall','-Werror', '-I',str(tmp_path),
-                    '-I',str(source_dir),str(tmp_path/'test.cc'),'-o',str(executable)],check=True)
-    subprocess.run([str(executable)],check=True)
-
-
 @pytest.mark.parametrize('firmware_latched', [False, True])
 def test_walk_abort_enters_wait_on_same_link_without_disarming(monkeypatch, args, firmware_latched):
     import numpy as np
@@ -255,10 +154,8 @@ def test_walk_abort_enters_wait_on_same_link_without_disarming(monkeypatch, args
 
 
 def test_fault_wait_writes_real_csv_with_fault_and_current(monkeypatch, args, tmp_path):
-    import csv
-    client, service = running_client()
-    client.state.motors[6].error_code = 0x20002
-    client.state.motors[6].flags |= 64
+    link, client, service = running()
+    link.patch(6, faults=0x20002)
     snapshot = service.snapshot()
     keys = asyncio.Queue()
     args.log_file = str(tmp_path/'fault.csv')

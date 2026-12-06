@@ -10,8 +10,8 @@ an independent binary telemetry stream. This retains the server safety layer:
 targets clamped to ``JOINT_LIMITS_RAD``, per-motor fault reporting, torque
 dropped automatically if this process dies, and -- the point -- the operator's
 browser stays connected to the same server with its TORQUE OFF and E-STOP
-buttons live while this runs.  It also means the state UDP port stays with the
-web server instead of being fought over.
+buttons live while this runs.  It also means the SPI link to the STM32 stays
+with the web server, its only owner.
 
 Modes, in the order they should be run on a robot that has never done this:
 
@@ -110,7 +110,7 @@ _HARDWARE_LIMITS_RAD = {
 # during the rise.  Twice that is a fault, not a heavy leg.
 DEFAULT_MAX_ERROR_DEG = 20.0
 # The server pushes a snapshot after every message it handles, so state this old
-# means the link, the bridge, or the Teensy has stopped.
+# means the SPI link or the STM has stopped.
 MAX_STATE_AGE_S = 0.5
 # The firmware confirms each enable over CAN, so arming is not instant.
 ARM_TIMEOUT_S = 10.0
@@ -227,7 +227,7 @@ class Link:
         age = time.monotonic() - self.snapshot_at
         state_age = (self.snapshot.get("stateAgeMs") or 0.) / 1000. + age
         if max(age, state_age) > (.10 if self.binary_control else MAX_STATE_AGE_S):
-            raise RuntimeError(f"state is {age:.2f}s stale -- link or Teensy is down")
+            raise RuntimeError(f"state is {age:.2f}s stale -- SPI link or STM is down")
         return self.snapshot
 
 
@@ -247,7 +247,7 @@ def check_ready(snapshot: dict, motor_ids: list[int]) -> list[str]:
     """Everything that would make commanding this robot a bad idea."""
     problems: list[str] = []
     if not snapshot.get("connected"):
-        problems.append("no telemetry from the Teensy bridge")
+        problems.append("no telemetry from the STM link")
     by_id = {motor["id"]: motor for motor in snapshot["motors"]}
     for motor_id in motor_ids:
         motor = by_id.get(motor_id)

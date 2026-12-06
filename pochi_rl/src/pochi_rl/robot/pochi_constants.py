@@ -37,7 +37,7 @@ FOOT_OFFSET_Y = 0.098  # leg plane -> foot tip, lateral (outboard)
 # These are the single source of truth for the convention, and the MJCF is
 # generated to match (`pochi_rl.cad.convert` negates the joint axis wherever the
 # sign is -1).  The point is that a joint angle here means the same number the
-# Teensy reports and accepts for that motor, so nothing has to convert between
+# firmware reports and accepts for that motor, so nothing has to convert between
 # simulation and hardware.
 #
 # Verified on the physical robot by driving one joint at a time; the hardware

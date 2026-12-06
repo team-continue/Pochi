@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Passive Jetson-local command transport test. Never arms or moves motors.
 
-Echo measures Teensy command acceptance; CAN/physical response is not measured.
+Echo measures STM command acceptance; CAN/physical response is not measured.
 --with-policy additionally computes estimator/actor and queues full CSV rows,
 but discards every computed action and only sends disabled-command probes.
 """
@@ -95,8 +95,8 @@ async def measure(args):
             timings = list(link.timings)
             final = link.fresh_snapshot()
             assert not final["torqueEnabled"] and not final["requestedTorqueCount"]
-        pairs = dict(request_to_api=("created_ns","received_ns"), api_to_udp=("received_ns","udp_sent_ns"),
-                     udp_to_teensy_echo=("udp_sent_ns","echo_ns"), request_to_teensy_echo=("created_ns","echo_ns"),
+        pairs = dict(request_to_api=("created_ns","received_ns"), api_to_spi=("received_ns","spi_sent_ns"),
+                     spi_to_stm_echo=("spi_sent_ns","echo_ns"), request_to_stm_echo=("created_ns","echo_ns"),
                      request_to_policy_echo=("created_ns","policy_received_ns"))
         for key,(start,end) in pairs.items():
             stages[key] = [(t[end]-t[start])/1e6 for t in timings if t[start] and t[end] >= t[start]]
@@ -104,7 +104,7 @@ async def measure(args):
                       ticks=args.ticks, sent_requests=len(sent), request_kind="disabled_measured_targets" if args.passive_targets else "disabled_probe", observed_unique_echoes=len(timings),
                       stages={key:stats(values) for key,values in stages.items()},
                       missed_20ms_compute=sum(x>20 for x in stages["cycle_compute"]),
-                      limitation="Jetson-local monotonic clocks. Echo proves Teensy acceptance, not CAN transmission, motor response or physical motion. Torque-off velocities/currents may use zero fallback.")
+                      limitation="Jetson-local monotonic clocks. Echo proves STM acceptance, not CAN transmission, motor response or physical motion. Torque-off velocities/currents may use zero fallback.")
         output.write_text(json.dumps(result, indent=2)+"\n")
         print(json.dumps(result, indent=2))
     finally:

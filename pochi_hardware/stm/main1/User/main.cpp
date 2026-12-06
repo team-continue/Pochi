@@ -57,6 +57,10 @@ void setup()
 
 void loop()
 {
+    static uint32_t last_pass_us = TIM5->CNT;
+    const auto pass_us = TIM5->CNT;
+    link.note_loop_time(pass_us - last_pass_us);
+    last_pass_us = pass_us;
     imu.poll();
     main1::ImuSample sample;
     while (imu.pop_sample(sample)) {

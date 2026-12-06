@@ -13,7 +13,8 @@
 #      makes it the default; the stock "primary" entry stays). Needs a reboot.
 #   2. Add the user to the dialout (/dev/ttyTHS1) and gpio (spidev, gpiochip)
 #      groups. Needs a new login.
-#   3. python3-spidev for tools/orin_cyclic.py.
+#   3. python3-spidev for the diagnostics/legacy scripts (the cyclic link itself
+#      is the C++ module in host/ and does not need it).
 #   4. STM32CubeProgrammer CLI for tools/flash_orin.sh. The "Linux Arm" .deb
 #      must be downloaded from st.com by hand; installing it accepts ST's
 #      SLA0048 licence, so it only runs with --accept-st-sla0048.

@@ -2,7 +2,7 @@
 from __future__ import annotations
 import math
 import time
-from pochi_client import STATE_CAN_READY, STATE_TORQUE_ACTIVE, JOINT_BY_ID
+from pochi_client import JOINT_BY_ID
 from pochi_client.calibration import wrap, validate_offsets
 
 HEARTBEAT_TIMEOUT_S = 1.0
@@ -47,14 +47,14 @@ class CalibrationSession:
         problems = []
         for motor in motors:
             reasons = []
-            if not motor.flags & (1 << 1):
+            if not motor.connected:
                 reasons.append('encoder disconnected')
-            if motor.flags & (1 << 6) or motor.error_code:
-                reasons.append(f'fault 0x{motor.error_code:08X}')
-            if motor.last_rx_age_us == 0xFFFFFFFF:
+            if motor.fault:
+                reasons.append(f'fault 0x{motor.fault_code:08X}')
+            if math.isinf(motor.age_ms):
                 reasons.append('encoder feedback not yet received')
-            elif motor.last_rx_age_us > 250000:
-                reasons.append(f'encoder age {motor.last_rx_age_us/1000.:.1f} ms > 250 ms')
+            elif motor.age_ms > 250:
+                reasons.append(f'encoder age {motor.age_ms:.1f} ms > 250 ms')
             if not math.isfinite(motor.position_rad):
                 reasons.append('position unavailable')
             # Passive encoder polling intentionally has no motion telemetry.
@@ -82,9 +82,9 @@ class CalibrationSession:
         if self.active or service.control_owner is not None:
             raise ValueError('another control/calibration session is active')
         state, _ = self.positions(require_velocity=False)
-        if service.torque_enabled or state.header.flags & STATE_TORQUE_ACTIVE:
+        if service.torque_enabled or state.torque_active:
             raise ValueError('turn torque OFF before starting calibration')
-        if not state.header.flags & STATE_CAN_READY:
+        if not state.ready:
             raise ValueError('wait for all motors to become READY')
         old_gains = (service.kp, service.kd)
         service.kp, service.kd = CALIBRATION_KP, CALIBRATION_KD
@@ -157,8 +157,7 @@ class CalibrationSession:
                 raise ValueError('calibration stopped: command heartbeat expired')
             state, motors = self.positions(require_velocity=self.phase not in ('arming', 'saving'))
             if self.phase == 'saving':
-                if (not state.header.flags & STATE_TORQUE_ACTIVE and
-                    not any(m.flags & (1 << 3 | 1 << 7) for m in motors)):
+                if not state.torque_active and not any(m.selected or m.enabled for m in motors):
                     self.saved_at = client.save_joint_zero(self.pending_offsets, measured_samples=len(self.samples))
                     service._targets = {i: 0. for i in range(12)}
                     self.phase, self.owner = 'saved', None
@@ -168,14 +167,13 @@ class CalibrationSession:
                 return
             if not service.torque_enabled:
                 raise ValueError('calibration stopped: torque was disabled; start explicitly again')
-            all_run = (bool(state.header.flags & STATE_TORQUE_ACTIVE) and
-                       all(m.status == 2 and m.flags & (1 << 3) for m in motors))
+            all_run = state.torque_active and all(m.running for m in motors)
             if self.phase == 'arming':
                 if all_run and all(math.isfinite(m.velocity_rad_s) for m in motors):
                     self.phase, self.phase_started = 'extending', now
                 elif now-self.phase_started > 30.:
-                    missing = [str(m.motor_id) for m in motors if m.status != 2 or
-                               not m.flags & (1 << 3) or not math.isfinite(m.velocity_rad_s)]
+                    missing = [str(m.motor_id) for m in motors if not m.running or
+                               not math.isfinite(m.velocity_rad_s)]
                     raise ValueError('calibration arming timed out: waiting for RUN/velocity from CAN '+', '.join(missing))
                 return
             if not all_run:
@@ -201,10 +199,10 @@ class CalibrationSession:
             if self.phase == 'capturing':
                 if not self.targets_settled() or any(abs(m.velocity_rad_s) > STATIONARY_VELOCITY_RAD_S for m in motors):
                     self.samples = []
-                elif self.last_sequence != state.header.sequence:
+                elif self.last_sequence != state.sequence:
                     row = [m.position_rad for m in motors]
                     self.samples.append(row)
-                    self.last_sequence = state.header.sequence
+                    self.last_sequence = state.sequence
                     # Reported velocity jitters even at a fixed physical angle.
                     # Require a stable measured position window, while retaining
                     # a velocity ceiling to reject large transient motion.

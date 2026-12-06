@@ -1,7 +1,6 @@
 [Unit]
-Description=Pochi UDP and WebSocket API
-After=pochi-teensy-bridge.service
-Wants=pochi-teensy-bridge.service
+Description=Pochi WebSocket API (SPI link to the main_1 STM32)
+After=default.target
 
 [Service]
 Type=simple
@@ -12,4 +11,3 @@ RestartSec=1
 
 [Install]
 WantedBy=default.target
-

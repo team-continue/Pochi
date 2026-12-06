@@ -1,4 +1,4 @@
-"""Persistent host joint-zero corrections relative to the Teensy reference.
+"""Persistent host joint-zero corrections relative to the firmware reference.
 
 Calibration never writes the actuator's mechanical zero. A shared host transform
 converts both JSON telemetry and binary controller feedback, and every MIT goal.

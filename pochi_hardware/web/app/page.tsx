@@ -17,6 +17,7 @@ import {
   Power,
   Radio,
   RotateCcw,
+  Zap,
   TriangleAlert,
 } from 'lucide-react';
 import {
@@ -35,6 +36,7 @@ import { Slider } from '@/components/ui/slider';
 import { CalibrationPanel, EMPTY_CALIBRATION, type CalibrationState } from '@/components/calibration-panel';
 import { JoystickPanel } from '@/components/joystick-panel';
 import { EMPTY_LAUNCHER, LauncherPanel, type LauncherState } from '@/components/launcher-panel';
+import { PowerPanel, type BusState, type LinkStats, type PowerState } from '@/components/power-panel';
 
 type ConnectionState = 'connecting' | 'connected' | 'disconnected';
 
@@ -102,14 +104,11 @@ type RobotState = {
   stateAgeMs: number | null;
   motors: MotorState[];
   imu: ImuState;
-  stats: {
-    stateHz: number;
-    rttMs: number;
-    receivedPackets: number;
-    droppedPackets: number;
-    invalidPackets: number;
-    lastError: string;
-  };
+  // From the main_1 STM32: power board (read-only), CAN bus health, link counters.
+  power?: PowerState | null;
+  buses?: BusState[];
+  firmwareAllowsTorque?: boolean;
+  stats: LinkStats;
 };
 
 const JOINTS = [
@@ -209,7 +208,7 @@ const LIMITS_DEG: Record<string, [number, number]> = {
 };
 
 // Motor mounting direction affects only the robot drawing. Encoder numbers and
-// targets stay in the Teensy's joint coordinate system.
+// targets stay in the firmware's joint coordinate system.
 const VIEWER_REVERSED_MOTOR_IDS = new Set([0, 1, 3, 4, 5, 6, 7, 9, 10, 11]);
 
 function viewerAngle(motor: MotorState): number {
@@ -761,6 +760,9 @@ export default function Home() {
   const launcher = state.launcher ?? EMPTY_LAUNCHER;
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [joystickOpen, setJoystickOpen] = useState(false);
+  const [powerOpen, setPowerOpen] = useState(false);
+  const busFault = (state.buses ?? []).some((bus) => !bus.healthy);
+  const powerFault = busFault || (state.power?.faults.length ?? 0) > 0;
   const selected =
     state.motors.find((motor) => motor.id === selectedId) ?? state.motors[0];
   const [localTargetDeg, setLocalTargetDeg] = useState(0);
@@ -872,6 +874,10 @@ export default function Home() {
           <span className="top-metric">
             <Gauge /> {numberText(state.stats.rttMs, 2)} ms
           </span>
+          <Button variant={powerOpen ? 'default' : 'outline'} className={powerFault ? 'status-warn' : undefined}
+            onClick={() => setPowerOpen(open => !open)}>
+            <Zap />{state.power?.batteryVoltageV != null ? `${state.power.batteryVoltageV.toFixed(1)} V` : '電源'}
+            {busFault ? ' · CAN異常' : ''}</Button>
           <Button variant={launcher.running ? 'default' : 'outline'} onClick={() => setLauncherOpen(true)}>
             <Play />{launcher.running ? '実行中' : '起動'}</Button>
           <Button variant={joystickOpen ? "default" : "outline"} onClick={() => setJoystickOpen(open => !open)}>
@@ -896,6 +902,9 @@ export default function Home() {
           </Button>
         </div>
       </header>
+
+      {powerOpen && <PowerPanel power={state.power ?? null} buses={state.buses ?? []} stats={state.stats}
+        firmwareAllowsTorque={state.firmwareAllowsTorque} onClose={() => setPowerOpen(false)} />}
 
       {launcherOpen && <LauncherPanel launcher={launcher} connected={connection === 'connected'}
         send={send} controlError={controlError} onClose={() => setLauncherOpen(false)} />}

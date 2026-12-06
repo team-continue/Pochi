@@ -19,10 +19,11 @@ constexpr bool kAllowMit = true;
 constexpr bool kAllowMit = false;
 #endif
 
-constexpr uint16_t kDiagParams[]{rs02::kMode, rs02::kIq, rs02::kVelocity,
-                                 rs02::kVoltage, rs02::kRotation, rs02::kPosition};
-constexpr std::size_t kBackgroundQueries = std::size(kDiagParams) - 1;
-constexpr std::size_t kSlotsPerBus = kMotors / 2;
+// Background Type 17 reads, one every 10 ms: each parameter of each motor is
+// refreshed every 0.6 s. The position is read by service_joint instead.
+constexpr uint16_t kDiagParams[]{rs02::kMode, rs02::kIq, rs02::kVoltage,
+                                 rs02::kVelocity, rs02::kRotation};
+constexpr uint8_t kSlowBits[]{1, 2, 4, 8};  // iq, voltage, velocity, rotation
 constexpr uint32_t kDiagTimeoutUs = 2000000;
 constexpr uint32_t kSlotUs = 10000 / kSlotsPerBus;
 constexpr uint32_t kEnableSpacingUs = 100000;
@@ -45,19 +46,15 @@ void MotorBus::begin()
 #else
         const bool started = can_io::begin(buses_[i], rs02::kMaster, 0xff);
 #endif
-        if (started) {
-            started_ |= bit(i);
-        }
+        monitors_[i].started = started;
     }
 }
 
 uint16_t MotorBus::bus_health() const
 {
-    uint16_t mask = started_;
+    uint16_t mask = 0;
     for (std::size_t i = 0; i < buses_.size(); ++i) {
-        if (!can_io::healthy(buses_[i])) {
-            mask &= ~bit(i);
-        }
+        if (can_io::healthy(monitors_[i])) mask |= bit(i);
     }
     return mask;
 }
@@ -65,7 +62,7 @@ uint16_t MotorBus::bus_health() const
 bool MotorBus::send(const Joint &joint, uint32_t id, const CanBytes &payload)
 {
     const std::size_t index = joint.state.bus - 1;
-    return (started_ & bit(index)) && can_io::send(buses_[index], id, payload);
+    return monitors_[index].started && can_io::send(buses_[index], id, payload);
 }
 
 bool MotorBus::read(const Joint &joint, uint16_t index)
@@ -122,7 +119,6 @@ void MotorBus::receive(uint8_t bus, uint32_t id, const CanBytes &data, uint32_t 
         }
         break;
     case rs02::kFault:
-        if (!(m.valid & FaultReport) || data != m.fault_data) joint.fault_dirty = true;
         m.faults = le::u32(data.data());
         m.fault_data = data;
         m.fault_us = now;
@@ -130,15 +126,24 @@ void MotorBus::receive(uint8_t bus, uint32_t id, const CanBytes &data, uint32_t 
         break;
     case rs02::kRead: {
         const auto param = le::u16(data.data());
-        const bool error = ((id >> 16) & 0xff) != 0;
-        for (std::size_t j = 0; j < std::size(kDiagParams); ++j) {
-            if (kDiagParams[j] == param) {
-                joint.parameters[j] = {data, now, true, error};
-                break;
-            }
-        }
-        if (error) break;
-        if (param == rs02::kMode) {
+        if (((id >> 16) & 0xff) != 0) break;  // The motor rejected the read.
+        const auto slow = [&](std::size_t index) {
+            joint.slow_us[index] = now;
+            m.slow_valid |= kSlowBits[index];
+        };
+        if (param == rs02::kIq) {
+            m.iq_bits = le::u32(data.data() + 4);
+            slow(0);
+        } else if (param == rs02::kVoltage) {
+            m.voltage_bits = le::u32(data.data() + 4);
+            slow(1);
+        } else if (param == rs02::kVelocity) {
+            m.velocity_bits = le::u32(data.data() + 4);
+            slow(2);
+        } else if (param == rs02::kRotation) {
+            m.rotation = le::u16(data.data() + 4);
+            slow(3);
+        } else if (param == rs02::kMode) {
             m.run_mode = data[4];
             joint.mode_us = now;
             m.valid |= MotorMode;
@@ -147,7 +152,7 @@ void MotorBus::receive(uint8_t bus, uint32_t id, const CanBytes &data, uint32_t 
             if (std::isfinite(value) && std::abs(value) < 10000) {
                 note_position(value);
                 m.mech_position_bits = le::u32(data.data() + 4);
-                joint.mech_position_us = now;
+                m.mech_position_us = now;
                 m.valid |= MechPosition;
             }
         }
@@ -162,7 +167,7 @@ uint16_t MotorBus::validity(const Joint &joint, uint32_t now) const
     uint16_t flags = m.valid;
     if (now - m.motion_us >= kFeedbackTimeoutUs) flags &= ~Motion;
     if (now - m.position_us >= kFeedbackTimeoutUs) flags &= ~Position;
-    if (now - joint.mech_position_us >= kFeedbackTimeoutUs) flags &= ~MechPosition;
+    if (now - m.mech_position_us >= kFeedbackTimeoutUs) flags &= ~MechPosition;
     if (now - joint.mode_us >= kDiagTimeoutUs) flags &= ~MotorMode;
     return flags;
 }
@@ -196,10 +201,7 @@ void MotorBus::disarm()
 {
     if (selected_) {
         for (std::size_t i = 0; i < buses_.size(); ++i) {
-            if (started_ & bit(i)) {
-                HAL_FDCAN_AbortTxRequest(buses_[i], FDCAN_TX_BUFFER0 | FDCAN_TX_BUFFER1 |
-                                                   FDCAN_TX_BUFFER2);
-            }
+            if (monitors_[i].started) can_io::abort_tx(buses_[i]);
         }
     }
     stop_pending_ |= selected_;
@@ -272,8 +274,8 @@ void MotorBus::service_joint(std::size_t i, uint32_t now)
 {
     auto &joint = joints_[i];
     joint.state.valid = validity(joint, now);
-    for (auto &param : joint.parameters) {
-        if (now - param.timestamp >= kDiagTimeoutUs) param.seen = false;
+    for (std::size_t j = 0; j < joint.slow_us.size(); ++j) {
+        if (now - joint.slow_us[j] >= kDiagTimeoutUs) joint.state.slow_valid &= ~kSlowBits[j];
     }
     const auto id = joint.state.id;
     const auto mask = bit(i);
@@ -313,15 +315,9 @@ void MotorBus::service_joint(std::size_t i, uint32_t now)
 void MotorBus::poll(uint32_t now)
 {
     for (std::size_t i = 0; i < buses_.size(); ++i) {
-        if (!(started_ & bit(i))) continue;
+        if (!monitors_[i].started) continue;
         auto *bus = buses_[i];
-#ifdef MAIN1_CAN_SCAN
-        // Reading PSR clears LEC, so keep the last real error code.
-        if (const auto lec = bus->Instance->PSR & FDCAN_PSR_LEC; lec != 0 && lec != 7) {
-            scan_[i].last_error = static_cast<uint8_t>(lec);
-        }
-#endif
-        if (can_io::take_rx_lost(bus)) ++rx_lost_;
+        can_io::service(bus, monitors_[i], now);
         for (unsigned budget = 0; budget < 3 && HAL_FDCAN_GetRxFifoFillLevel(bus, FDCAN_RX_FIFO0);
              ++budget) {
             can_io::Frame frame;
@@ -352,7 +348,7 @@ void MotorBus::poll(uint32_t now)
     if (now - last_slot_us_ >= kSlotUs) {
         last_slot_us_ = now;
         for (std::size_t i = 0; i < buses_.size(); ++i) {
-            if (started_ & bit(i)) {
+            if (monitors_[i].started) {
                 can_io::send(buses_[i], rs02::addressed(rs02::kRead, scan_id_),
                              rs02::read_parameter(rs02::kPosition));
             }
@@ -362,8 +358,7 @@ void MotorBus::poll(uint32_t now)
 #else
     if (now - last_slot_us_ >= kSlotUs) {
         last_slot_us_ = now;
-        service_joint(slot_, now);
-        service_joint(slot_ + kSlotsPerBus, now);
+        for (const auto &slots : kBusSlots) service_joint(slots[slot_], now);
         slot_ = (slot_ + 1) % kSlotsPerBus;
     }
     if (now - last_diag_us_ >= 10000) {
@@ -372,42 +367,9 @@ void MotorBus::poll(uint32_t now)
         if (!(stop_pending_ & bit(i))) {
             read(joints_[i], kDiagParams[diag_slot_ / joints_.size()]);
         }
-        diag_slot_ = (diag_slot_ + 1) % (joints_.size() * kBackgroundQueries);
+        diag_slot_ = (diag_slot_ + 1) % (joints_.size() * std::size(kDiagParams));
     }
 #endif
-}
-
-MotorBus::Diagnostic MotorBus::take_diagnostic(uint32_t now, bool faults_only)
-{
-    using Kind = Diagnostic::Kind;
-    for (std::size_t n = 0; n < joints_.size(); ++n) {
-        const auto i = (fault_slot_ + n) % joints_.size();
-        auto &joint = joints_[i];
-        if (!joint.fault_dirty) continue;
-        joint.fault_dirty = false;
-        fault_slot_ = (i + 1) % joints_.size();
-        return {Kind::Fault, static_cast<uint8_t>(i), joint.state.fault_us, joint.state.fault_data};
-    }
-    if (faults_only) return {};
-    constexpr auto kinds = std::size(kDiagParams) + 1;
-    constexpr auto slots = kMotors * kinds;
-    for (std::size_t n = 0; n < slots; ++n) {
-        const auto i = detail_slot_ / kinds;
-        const auto kind = detail_slot_ % kinds;
-        detail_slot_ = (detail_slot_ + 1) % slots;
-        const auto &joint = joints_[i];
-        if (kind == 0) {
-            if (!(joint.state.valid & FaultReport)) continue;
-            return {Kind::Fault, static_cast<uint8_t>(i), joint.state.fault_us,
-                    joint.state.fault_data};
-        } else {
-            const auto &parameter = joint.parameters[kind - 1];
-            if (!parameter.seen || now - parameter.timestamp >= kDiagTimeoutUs) continue;
-            return {parameter.error ? Kind::ParameterError : Kind::Parameter,
-                    static_cast<uint8_t>(i), parameter.timestamp, parameter.data};
-        }
-    }
-    return {};
 }
 
 #ifdef MAIN1_CAN_SCAN
@@ -419,13 +381,8 @@ CanBytes MotorBus::scan_report(std::size_t index) const
         std::copy_n(seen.begin() + (index % 2) * 8, 8, out.begin());
         return out;
     }
-    const auto i = (index - 4) % buses_.size();
-    const auto &scan = scan_[i];
-    const auto ecr = buses_[i]->Instance->ECR;
-    const auto psr = buses_[i]->Instance->PSR;
-    out = {static_cast<uint8_t>(ecr), static_cast<uint8_t>((ecr >> 8) & 0x7f), scan.last_error,
-           static_cast<uint8_t>(((psr >> 5) & 7) | ((started_ & bit(i)) ? 8 : 0)),
-           static_cast<uint8_t>(scan.frames), static_cast<uint8_t>(scan.frames >> 8),
+    const auto &scan = scan_[(index - 4) % buses_.size()];
+    out = {static_cast<uint8_t>(scan.frames), static_cast<uint8_t>(scan.frames >> 8),
            scan.last_source, scan.last_type};
     return out;
 }
@@ -434,13 +391,19 @@ CanBytes MotorBus::scan_report(std::size_t index) const
 MotorBus::Status MotorBus::status(uint32_t now) const
 {
     return {have_command_, command_fresh(now), kAllowMit, require_zero_,
-            have_command_ ? accepted_sequence_ : uint16_t{0}, enabled_, bus_health()};
+            have_command_ ? accepted_sequence_ : uint16_t{0}, enabled_, selected_, bus_health()};
 }
 
-MotorBus::JointFeedback MotorBus::feedback(std::size_t slot, uint32_t now) const
+Feedback MotorBus::feedback(std::size_t slot, uint32_t now) const
 {
     const auto &joint = joints_[slot];
-    return {joint.state, validity(joint, now), joint.mech_position_us};
+    auto copy = joint.state;
+    copy.valid = validity(joint, now);
+    for (std::size_t j = 0; j < joint.slow_us.size(); ++j) {
+        if (now - joint.slow_us[j] >= kDiagTimeoutUs) copy.slow_valid &= ~kSlowBits[j];
+    }
+    if (copy.valid & MotorMode) copy.slow_valid |= 16;
+    return copy;
 }
 
 }  // namespace main1

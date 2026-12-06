@@ -1,9 +1,10 @@
-"""Bounded, asynchronous capture of every received CRC-checked Teensy state.
+"""Bounded, asynchronous capture of every CRC-checked state frame from the STM.
 
-No extra robot connection. Queueing never waits for disk; the transmitter never
-calls this code. Each .pchi file starts with MAGIC, followed by fixed records:
-wall-clock ns (u64 LE), host monotonic receipt ns (u64 LE), 908-byte raw packet.
-The raw positions are Teensy coordinates, before host calibration offsets.
+No extra robot connection: the client hands over the frames the SPI link has
+already received, and queueing never waits for disk. Each .pchi file starts
+with MAGIC, followed by fixed records: wall-clock ns (u64 LE), host monotonic
+receipt ns (u64 LE), one raw cyclic SPI v5 state frame. Decoding a capture
+applies no host calibration offsets unless they are passed in.
 """
 from __future__ import annotations
 import csv
@@ -14,11 +15,10 @@ import threading
 import time
 from pathlib import Path
 
-from .protocol import STATE_PACKET_BYTES, decode_state
-
-MAGIC = b"PCHILOG1"
+FRAME_BYTES = 808  # cycle::kFrameBytes; checked against the C++ module when reading.
+MAGIC = b"PCHILOG2"
 TIMES = struct.Struct("<QQ")
-RECORD_BYTES = TIMES.size + STATE_PACKET_BYTES
+RECORD_BYTES = TIMES.size + FRAME_BYTES
 
 
 class TelemetryRecorder:
@@ -35,15 +35,13 @@ class TelemetryRecorder:
         self.thread = threading.Thread(target=self._run, name="pochi-telemetry-log", daemon=True)
         self.thread.start()
 
-    def record(self, packet, *, received_ns):
-        if len(packet) != STATE_PACKET_BYTES:
-            self.dropped += 1
-            return
-        if self.error is not None or self.stopping.is_set():
+    def record(self, frame, *, received_ns, wall_ns=None):
+        if len(frame) != FRAME_BYTES or self.error is not None or self.stopping.is_set():
             self.dropped += 1
             return
         try:
-            self.queue.put_nowait((time.time_ns(), received_ns, bytes(packet)))
+            self.queue.put_nowait((time.time_ns() if wall_ns is None else wall_ns,
+                                   received_ns, bytes(frame)))
             self.enqueued += 1
         except queue.Full:
             self.dropped += 1
@@ -58,17 +56,17 @@ class TelemetryRecorder:
         file = None
         try:
             self.directory.mkdir(parents=True, exist_ok=True)
-            metadata = dict(format="PCHILOG1", record_bytes=RECORD_BYTES,
-                state_packet_bytes=STATE_PACKET_BYTES, timestamps="wall_clock_ns,host_monotonic_received_ns",
-                coordinates="raw Teensy coordinates, before host calibration",
-                current="filtered motor Iq, not DC bus current or instantaneous phase peak",
-                current_poll_interval_us=5000, current_per_motor_nominal_hz=200/12,
-                current_max_age_us=120000, missing_current="NaN; never substituted with zero")
+            metadata = dict(format=MAGIC.decode(), record_bytes=RECORD_BYTES,
+                state_frame_bytes=FRAME_BYTES, state_frame="main_1 cyclic SPI v5 (cyclic_protocol.hpp)",
+                timestamps="wall_clock_ns,host_monotonic_received_ns",
+                coordinates="raw motor feedback; host calibration offsets are not applied",
+                current="motor Iq from slow Type 17 reads, about every 0.6 s per motor",
+                missing="NaN; never substituted with zero")
             (self.directory / "format.json").write_text(json.dumps(metadata, indent=2)+"\n")
             last_flush = time.monotonic()
             while not self.stopping.is_set() or not self.queue.empty():
                 try:
-                    wall_ns, received_ns, packet = self.queue.get(timeout=.05)
+                    wall_ns, received_ns, frame = self.queue.get(timeout=.05)
                 except queue.Empty:
                     if file: file.flush()
                     continue
@@ -82,7 +80,7 @@ class TelemetryRecorder:
                     for old in captures[:-self.max_files]:
                         old.unlink()
                 file.write(TIMES.pack(wall_ns, received_ns))
-                file.write(packet)
+                file.write(frame)
                 self.written += 1
                 if time.monotonic()-last_flush >= .1:
                     file.flush()
@@ -99,35 +97,43 @@ class TelemetryRecorder:
             self.error = TimeoutError("telemetry storage stalled; writer still draining")
 
 
-def read_capture(path):
+def read_capture(path, *, offsets=(0.,)*12):
+    """Yield (wall_ns, received_ns, RobotState) for every valid record."""
+    from . import _main1_link
+    from .state import from_wire
+    if _main1_link.FRAME_BYTES != FRAME_BYTES:
+        raise ValueError("telemetry frame size differs from the link module")
     with Path(path).open("rb") as file:
         if file.read(len(MAGIC)) != MAGIC:
-            raise ValueError("invalid telemetry capture header")
+            raise ValueError("invalid telemetry capture header (older captures need the older tools)")
         while True:
             record = file.read(RECORD_BYTES)
-            if not record:
-                return
+            # A process/power loss can leave just the last record partial.
             if len(record) != RECORD_BYTES:
-                # A process/power loss can leave just the last record partial.
                 return
             wall_ns, received_ns = TIMES.unpack_from(record)
-            yield wall_ns, received_ns, decode_state(record[TIMES.size:])
+            wire = _main1_link.decode_state(record[TIMES.size:], list(offsets))
+            if wire is not None:
+                yield wall_ns, received_ns, from_wire(wire)
 
 
-def export_csv(paths, output):
-    columns = ["wall_clock_ns", "received_ns", "state_sequence", "teensy_timestamp_us",
-               "state_flags", "motor_id", "iq_current_a", "position_rad", "velocity_rad_s",
-               "torque_nm", "motor_flags", "motor_status", "error_code_hex", "motor_age_us"]
+def export_csv(paths, output, *, offsets=(0.,)*12):
+    columns = ["wall_clock_ns", "received_ns", "state_sequence", "stm_timestamp_us",
+               "enabled_mask", "motor_id", "iq_current_a", "position_rad", "velocity_rad_s",
+               "torque_nm", "temperature_c", "bus_voltage_v", "motor_mode", "fault_code_hex",
+               "motor_age_ms", "battery_voltage_v", "motor_bus_voltage_v", "total_current_a"]
     with Path(output).open("w", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(columns)
         for path in paths:
-            for wall_ns, received_ns, state in read_capture(path):
+            for wall_ns, received_ns, state in read_capture(path, offsets=offsets):
+                power = state.power
                 for m in state.motors:
-                    writer.writerow([wall_ns, received_ns, state.header.sequence,
-                        state.header.timestamp_us, state.header.flags, m.motor_id,
-                        m.iq_current_a, m.position_rad, m.velocity_rad_s, m.torque_nm,
-                        m.flags, m.status, f"0x{m.error_code:08X}", m.last_rx_age_us])
+                    writer.writerow([wall_ns, received_ns, state.sequence, state.stm_time_us,
+                        state.enabled_mask, m.motor_id, m.iq_current_a, m.position_rad,
+                        m.velocity_rad_s, m.torque_nm, m.temperature_c, m.bus_voltage_v, m.mode,
+                        f"0x{m.fault_code:08X}", m.age_ms, power.battery_voltage_v,
+                        power.motor_voltage_v, power.total_current_a])
 
 
 def main():

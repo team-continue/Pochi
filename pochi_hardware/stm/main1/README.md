@@ -11,15 +11,16 @@ CubeMX生成コードは `USER CODE` から `setup()` / `loop()` を呼び、
 | `User/main.cpp` / `User/irq.cpp` | CubeMXとの接点。初期化・ループの順序、DMA/EXTIの振り分け |
 | `User/app/cyclic_link.*` | Orin指令をモーターとLEDへ振り分け、次回転送用の状態を組み立てる |
 | `User/app/motor_bus.*` / `power_monitor.*` | CANポーリングと状態管理。トルク許可・停止監視は `MotorBus` が担当し、SPIフレームは扱わない |
-| `User/app/joint_layout.hpp` | 論理スロット対CANバス・ID、関節ゼロ点・可動域 |
+| `User/app/joint_layout.hpp` | スロット（=CAN ID）とCANバスの対応、関節ゼロ点・可動域 |
 | `User/app/status_led.hpp` | 基板LEDの起動・待機・通信中パターン |
 | `User/lib/stm32/` | SPI1スレーブDMA、FDCAN送受信、LED PWM。指令や状態の意味は解釈しない |
 | `User/lib/imu/` | ICM45686の取得とMadgwick姿勢推定。公式ドライバ本体は `third_party/icm45686/` |
-| `User/lib/protocol/` | 周期SPI v4、RobStride 02、Power Boardのバイト変換。HALに依存しない |
+| `User/lib/protocol/` | 周期SPI v5、RobStride 02、Power Boardのバイト変換。HALに依存しない。`cyclic_protocol.hpp` はOrin側と共有 |
+| `host/` | Orin側のSPIリンク（C++、pybind11でPythonへ公開）。ファームと同じヘッダを使う |
 
 CANの実装は現行のRobStride 02とPower Boardのみを置く。旧CANループバックや互換経路は残さない。
 `diagnostics/legacy/` にあるのは旧SPIの診断コードとスクリプトで、通常ファームウェアには
-リンクしない。現行のOrin用確認スクリプトは `tools/orin_cyclic.py`。
+リンクしない。現行のOrin用確認ツールは `tools/orin_link.py`（Orin側の実装は `host/`）。
 
 ## 基板ステータスLED
 
@@ -65,103 +66,145 @@ jetson-io標準のspi1設定はtristate=1でSCK/MOSI/CSが出ないため使わ�
 ポート・GPIOはCMakeキャッシュ変数 `STM32_UART_PORT` / `STM32_UART_BAUD` / `STM32_GPIO_CHIP` /
 `STM32_BOOT0_LINE` / `STM32_NRST_LINE` で変えられる。実行ユーザーには `dialout` と `gpio` グループが要る。
 Option bytesは工場出荷値（`nSWBOOT0=1`、RDP Level 0）を前提にしている。
-ROMブートローダーはSPI1（PA4–PA7）も待ち受けるので、書き込み中はOrinの周期SPIを止める。
+ROMブートローダーはSPI1（PA4–PA7）も待ち受けるので、書き込み中はOrinの周期SPIを止める
+（`systemctl --user stop pochi-web-api`。書き込み後に `start` で戻す）。
 
 `main1.elf`、`main1.hex`、`main1.bin` が生成される。ビルドのみでは実機に書き込まない。
 
-## Orin ↔ STM：SPI1の周期交換
+## Orin ↔ STM：SPI1の周期交換（cyclic SPI v5）
 
-Orinマスターの `spidev` で20 MHzを指定する。STMはMode 0、8 bit、MSB firstの
-スレーブ。CSを連続してLowにしたまま**192バイトの全二重転送を10 msごとに1回**行う。
-20 MHzならクロックだけで76.8 µs（CSの余白やOSの遅延を除く）。
-初回は起動後150 ms以上待ち、転送間はCS Highのまま5 ms以上あける。
-実効SCK、DMA・CRCエラーは実機確認が必要。
+Orinがマスター、STMはMode 0、8 bit、MSB firstのスレーブ。CSを連続してLowにしたまま
+**808バイトの全二重転送を10 msごとに1回**行う。8 MHzで約0.8 ms。実機では4/10/16 MHzで
+エラー0を確認しており、Orin側の既定は8 MHz。転送間はCS Highのまま5 ms以上あける。
 
 MOSIは毎回MIT目標、MISOは毎回STMが転送前に用意した状態。STMは同じ転送内でCANの応答を
 待たない。指令の受理確認には状態の `accepted_command` を使う（トルクON確認とは別）。
 状態・IMUの時刻はSTMのTIM5（µs、32 bit）。CANデータには状態時刻からの相対年齢を付ける。
 Orinとの時刻同期はしていない。
 
-Orinの `python3-spidev` を使う確認スクリプトは、必ずenableマスク0で送る。
-実機初回は `--speed-hz 4000000` で試してから8 MHz、20 MHzへ上げる。
-旧1024バイト周期SPI（v3）や、旧16/32バイトの診断PING・`READ_ATTITUDE` とは互換性がない。
+フレームの定義は [cyclic_protocol.hpp](User/lib/protocol/cyclic_protocol.hpp) の1か所だけで、
+STMファームとOrin側の [host/](host/) の両方がこのヘッダをコンパイルする。Python側に
+バイト配置の写しは置かない。旧192バイト（v4）以前の形式とは互換性がない。
 
-```sh
-python3 tools/orin_cyclic.py --device /dev/spidev0.0 --count 500
-```
-
-| バイト | Orin → STM | STM → Orin |
+| バイト | Orin → STM（指令） | STM → Orin（状態） |
 | --- | --- | --- |
-| 0–3 | `PC`、v4、フラグ（bit 0=停止） | `PC`、v4、状態フラグ（bit 7=STM → Orin） |
+| 0–3 | `PC`、v5、フラグ（bit 0=停止） | `PC`、v5、`0x80`＋状態フラグ |
 | 4–7 | 指令連番、enableマスク（12軸） | 状態連番、受理済み指令連番 |
-| 8–15 | 予約、0 | TIM5時刻、12軸RUN確認とCAN1–3のヘルス、診断セレクタと年齢 |
-| 16–135 | 10バイト×12軸のMIT目標 | 10バイト×12軸のCAN状態 |
-| 136–155 | 136–137：LEDテープ1・2（uint8×2）、138–155：0 | IMU時刻（uint32）とクォータニオン `w,x,y,z`（float32×4） |
-| 156–163 | 0 | ローテーション診断1件（8バイト） |
-| 164–187 | 0 | Power Boardの状態（24バイト） |
-| 188–191 | バイト0〜187のCRC32/IEEE | 同左 |
+| 8–15 | 予約、0 | TIM5時刻（uint32）、RUN確認済みマスク、投入対象マスク |
+| 16–135 | 10バイト×12軸のMIT目標 | （下の行へ続く） |
+| 16–543 | | 44バイト×12軸のモーター状態 |
+| 136–137 | LEDテープ1・2（uint8×2） | |
+| 544–591 | 0 | IMU：時刻、クォータニオン `w,x,y,z`、角速度[rad/s]、加速度[g]、温度、平均サンプル数 |
+| 592–615 | 0 | CAN1〜3：TEC、REC、最後のエラー、状態フラグ、bus-off復帰回数、受信あふれ |
+| 616–787 | 0 | Power Board：ノードID、フラグ、受信フレーム6種×16バイト、設定値9個×8バイト |
+| 788–803 | 0 | カウンタ：拒否した指令、SPI異常、メインループ最大時間[µs] |
+| 804–807 | バイト0〜803のCRC32/IEEE | 同左 |
 
-SPIの多バイトフィールドはLE（CANの生データには手を加えない）。連番はuint16で周回する。
+スロット番号はCANノードID（0〜11）そのもの。SPIの多バイトフィールドはLE（CANの生データには
+手を加えない）。連番はuint16で周回する。
+
 MIT目標は `q [rad], dq [rad/s], Kp, Kd, tau_ff [Nm]` の順に16 bit×5。
-符号付きの `q,dq,tau_ff` は ±32767 をそれぞれ可動範囲（1軸目±π、2・3軸目±3π/4）、
+符号付きの `q,dq,tau_ff` は ±32767 をそれぞれ可動範囲（Calf ±π、Thigh・Hip ±3π/4）、
 ±44 rad/s、±17 Nmへ線形対応させる。符号なしの `Kp,Kd` は0〜65535を0〜500、0〜5へ対応させる。
-状態フラグのbit 0〜4は「受理済み指令あり／指令有効／MIT有効ビルド／再許可前にenable=0が必要／
-IMU有効」。状態バイト12–13のbit 0〜11はRUN、bit 12〜14はCAN1〜3のヘルス。
+`q` はゼロ点（`joint_layout.hpp` の `kZero`）を引いた関節角で、STMが生エンコーダ値へ戻す。
+
+状態フラグのbit 0〜5は「受理済み指令あり／指令有効／MIT有効ビルド／再許可前にenable=0が必要／
+IMU有効／CANスキャンビルド」。
+
+モーター状態（44バイト）：Type 2の生8バイト（位置・速度・トルク・温度）、モード2 bit＋簡易故障
+6 bit、run_mode、有効な項目のビット、Type 2とType 17位置それぞれの年齢（100 µs単位、
+`0xffff`=なし）、Type 21の故障・警告の生8バイト、Type 17で読んだ機械位置・Iq・母線電圧・速度
+（float32）、回転数、低速項目の有効ビット。Type 2の数値はSPI転送時に再量子化しない。
+トルクOFF中はType 2が来ないので、位置はType 17の機械位置を使い、速度・トルク・温度は
+「なし」になる。Iq・母線電圧などの低速項目は1台あたり約0.6秒ごとに更新する。
 
 LEDは `0` 消灯、`255` 全点灯、間は1 kHz PWMのデューティ比を線形に指定する。
 TIM2 CH1/PA15 → J8のPWM、TIM2 CH2/PA1 → J9のPWM。PWM入力のあるテープ／ドライバ向けで、
 電源端子そのものはPWMしていない。起動時は0、停止指令または50 msのSPI指令途絶でも0になる。
-`--led1 64 --led2 128` のように指定でき、トルク許可とは独立して動く。
 ファームウェア起動前やSTM側が無給電のときは、絶縁ICのデフォルト出力がHighであり、
 ソフトウェアでの消灯とは別扱い。
 
-状態レコードの詳細は [cyclic_protocol.hpp](User/lib/protocol/cyclic_protocol.hpp) と
-[Pythonのデコーダ](tools/orin_cyclic.py) を参照。各軸はType 2の生8バイト（位置・速度・トルク・
-温度）、モード2 bit＋簡易故障6 bit、年齢／種類の1バイト。最後のバイトのbit 0〜5は2 ms単位の
-年齢（63は無効）、bit 6は機械位置のみ（先頭4バイトがType 17由来のfloat32）、bit 7は詳細故障あり。
-Type 2の数値はSPI転送時に再量子化しない。Type 17の機械位置を使う場合、速度・トルク・温度は送らない。
+### Orin側のリンク（host/）
 
-診断セレクタ（バイト14）は上位4 bitが種類、下位4 bitが論理スロット。バイト15は10 ms単位の年齢。
-種類1はType 21の故障・警告（uint32×2を含む生8バイト）、2/3はType 17の通常／エラー応答、
-4はCRC/指令拒否、SPI異常、モーターCAN・Power Board CANのRX FIFO損失（uint16×4）。
-更新された故障を優先し、それ以外はローテーションで送る。全CANフレームをログとして転送する仕様ではない。
+[host/](host/) はOrin側のC++実装で、pybind11でPythonへ公開する（`pochi_client._main1_link`）。
+
+- `spi_link.*`：10 ms周期のSPIスレッド（`clock_nanosleep` の絶対時刻、可能なら `SCHED_FIFO`）。
+  投入前のenable=0送出、指令期限の監視、STOPのラッチ、指令受理の時刻記録、生フレームの保持。
+  Python側が止まってもこのスレッドが期限切れで全軸のenableを落とす。
+- `state.hpp`：状態フレームの復号。ゼロ点とホスト側の校正オフセットを適用した関節角、
+  加速度のm/s²換算、Power Boardの値の解釈。
+- `bindings.cpp`：Pythonモジュール。`link_test.cpp`：模擬STMを相手にした単体テスト。
+
+```sh
+# リポジトリのルートで
+cmake -S pochi_hardware/stm/main1/host -B pochi_hardware/stm/main1/host/build -G Ninja \
+  -DPython_EXECUTABLE=$PWD/.venv/bin/python
+cmake --build pochi_hardware/stm/main1/host/build
+ctest --test-dir pochi_hardware/stm/main1/host/build
+```
+
+通常はWeb API（`pochi-web-api.service`）がこのリンクを持つ。SPIを開けるのは1プロセスだけなので、
+下の確認ツールやファーム書き込みの前にはWeb APIを止める。
+
+```sh
+systemctl --user stop pochi-web-api
+uv run python pochi_hardware/stm/main1/tools/orin_link.py --seconds 2   # 12軸・IMU・電源・CANを表示
+systemctl --user start pochi-web-api
+```
+
+確認ツールはenableマスクを常に0で送る。
 
 ## CANとMITの立ち上げ
 
 3バスともClassic CAN、29 bit拡張ID、1 Mbps。
 
-| バス | 接続先 | SPIの論理スロット |
+| バス | 接続先 | SPIのスロット（=CAN ID） |
 | --- | --- | --- |
-| CAN1 | RobStride 02：物理ID 1〜6 | 0〜5 |
-| CAN2 | RobStride 02：物理ID 7〜12 | 6〜11 |
-| CAN3 | RobStride Power Board：既定ID `0xAA` | モーター枠とは別（24バイト） |
+| CAN1 | RobStride 02：ID 0〜2（左前脚）、6〜8（右後脚） | 0〜2、6〜8 |
+| CAN2 | RobStride 02：ID 3〜5（左後脚）、9〜11（右前脚） | 3〜5、9〜11 |
+| CAN3 | RobStride Power Board：既定ID `0xAA` | モーター枠とは別 |
 
-モーターのIDを書き換える機能はない。初回は実配線、モーターIDと物理位置の対応、ゼロ点を確認する。
-STM側の [joint_layout.hpp](User/app/joint_layout.hpp) とPython側の `ZERO_RAD` は
-同じ論理スロット順を使う。ゼロ点を変更する場合は両方を揃える。
+各脚は足先側から Calf・Thigh・Hip の順。この配線はスキャンビルドで実機確認済み
+（`-DMAIN1_CAN_SCAN=ON` でビルドしたファームを書き込み、`tools/orin_can_scan.py` で応答IDを一覧する）。
+
+モーターのIDを書き換える機能はない。ゼロ点と可動域は
+[joint_layout.hpp](User/app/joint_layout.hpp) の1か所で、Orin側はこのヘッダから取り込む
+（`_main1_link.ZERO_RAD` / `JOINT_LIMITS_RAD`）。
 通常ビルドは停止と状態読出しのみ。明示的に `MAIN1_ALLOW_MIT=ON` としたビルドでも、
 最初のenable=0、MITモードの確認、新しい位置、有効なCRCと新しい連番が揃わないと許可しない。
 運転時は初期位置を先に送り、軸間100 ms・10 ms以上の再試行間隔で順次許可する。
+enableマスクが変わると全軸をいったん止め、新しいマスクで投入し直す。
 50 msの指令途絶、CAN1/2のbus-off、故障、新鮮な位置や動作状態の消失で、送信待ち指令を取り消し
-停止フレームを送る。CANが切断されたモーターへ停止を届けられる保証はない。
+全軸へ停止フレームを送る（故障した軸だけを外して残りを動かし続けるモードはない）。
+CANが切断されたモーターへ停止を届けられる保証はない。
 最初はモーターを動かさず通信を確認し、MIT許可前にモーター側の通信断設定も別途検証する。
+
+bus-offになったバスは、送信待ちを取り消したうえで200 msごとに復帰を試みる。
+復帰回数と受信あふれは状態フレームのCANブロックで読める。
 
 ## Power Board（CAN3、読み取り専用）
 
 [RobStride Power Board公式マニュアル V1.5](../../boards/doc/RobStride_power_board_manual_V1.5.pdf)
 のType 02で、Type 03（バッテリー／モーターバス電圧、総電流、温度、故障・出力状態）と
-Type 04（4系統の電流）を交互に要求する（各約20 Hz）。IDが既定と異なる場合は
-CMakeの `-DMAIN1_POWER_ID=0xNN` を指定する。出力操作や設定変更は送らない。
+Type 04（4系統の電流）を25 msごとに交互に要求する。加えて500 msごとに1件、Type 05
+（バージョン）とType 07（設定値9個の読み出し）を順に要求する。IDが既定と異なる場合は
+CMakeの `-DMAIN1_POWER_ID=0xNN` を指定する。出力操作（Type 01）や設定書き込み（Type 08）は
+送らない。
 
-STM → Orinのバイト164–171は生Type 03、172–179は生Type 04、180–183はType 03の
-29-bit CAN arbitration ID、184–185は両応答の年齢（10 ms単位、255=無効）、186は
-Type 03/04有効（bit 0/1）とCAN3ヘルス（bit 2）、187は設定されたノードID。
-300 ms未受信、またはCAN3がbus-offになると該当テレメトリを無効化する。
-CAN3の未接続・応答途絶は、それ単体ではモーター停止の条件にしない。
+STMは解釈せず、受信フレームを種類ごと（Type 03/04/05/06/07/08）に最新1件ずつ、
+29 bitのCAN IDと生8バイト、年齢（10 ms単位）、受信数とともにOrinへ渡す。設定値は
+番号・年齢（100 ms単位）・生4バイト。Type 03/04は300 ms、バージョンと設定値は30秒未受信、
+またはCAN3がbus-offになると無効にする。CAN3の未接続・応答途絶は、それ単体ではモーター停止の
+条件にしない。
 
-総電流のCAN ID内ビット範囲とペイロード内の多バイト順は、実機採取で確認するまで未確定。
-CLIは既定で生データを表示する。現物で確認できたら `--power-endian little` または `big` で
-電圧・枝電流を表示できる。
+実機（PBV1.05）で確認した読み方（Orin側 `host/state.hpp` が適用）：
+
+- 16 bitの値はビッグエンディアンで0.01単位（電圧[V]、電流[A]、温度[°C]）。
+- 総電流はType 03のCAN ID下位16 bit ×0.01 A。
+- 故障・出力状態はType 03のバイト5〜7（ビッグエンディアン24 bit）。bit 20〜23が
+  12V／ソフトスタート／VMBUS／24V出力のON。
+- 設定値の読み出し応答はマニュアルのType 08ではなく **Type 07** で返る。uint8の設定値は
+  生4バイトの先頭、floatの設定値はリトルエンディアンfloat32。
 
 ## IMU取得と姿勢推定（STM内）
 
@@ -173,9 +216,9 @@ CLIは既定で生データを表示する。現物で確認できたら `--powe
   1回のバーストで取得する。時刻はDMA完了時ではなくINT1の時刻。
 - 取得データはSTM内の32スロットに一時保存し、メインループで各サンプルを
   [6軸Madgwick](https://x-io.co.uk/downloads/madgwick_internal_report.pdf)に通す。
-  生値はSPI1には出さない。Orinには、約100 Hzで更新する
-  `latest_100hz()` の最新サンプル時刻・正規化クォータニオン（w, x, y, z）・
-  有効フラグだけを返す。20 ms以上新しいサンプルがなければ無効とする。
+  Orinには、約100 Hzで更新する `latest_100hz()` の最新サンプル時刻・正規化クォータニオン
+  （w, x, y, z）・有効フラグに加えて、直近10 msのサンプルを平均した角速度[rad/s]と
+  加速度[g]、温度、平均したサンプル数を返す。20 ms以上新しいサンプルがなければ無効とする。
 - 座標はIMU軸基準で、磁気センサなしのため絶対ヨーは求めない。
   TIM5は約71.6分で周回する。Orinとの時刻同期は未実装。
 
@@ -194,4 +237,6 @@ c++ -std=c++17 -Wall -Wextra -Werror -IUser User/lib/imu/imu_attitude.cpp tests/
 c++ -std=c++17 -Wall -Wextra -Werror -IUser tests/status_led_test.cpp -o /tmp/main1-status-led-test
 /tmp/main1-status-led-test
 python3 -m unittest discover -s tests
+# Orin側リンクの単体テスト
+ctest --test-dir host/build
 ```

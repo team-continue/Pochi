@@ -45,7 +45,7 @@ pitch motor, and each `Hippitch_1` carries a knee motor.
   `hip_roll`, `hip_pitch`, `knee`. Action order is `JOINT_NAMES` from
   `pochi_rl.robot.pochi_constants`.
 - Sign convention: each joint turns the way its real motor turns, so an angle
-  here is the number the Teensy reports and accepts for that motor and nothing
+  here is the number the firmware reports and accepts for that motor and nothing
   converts between simulation and hardware. The modules are fitted in a
   rotationally symmetric pattern, so the signs come out diagonal (FL matches RR,
   FR matches RL) rather than mirrored, and `pochi.xml` carries a negated `axis`
