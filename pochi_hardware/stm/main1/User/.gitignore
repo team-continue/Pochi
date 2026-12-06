@@ -1,0 +1,2 @@
+# The repository ignores generic lib/ directories; this one contains firmware sources.
+!/lib/

@@ -1,0 +1,3 @@
+[submodule "pochi_hardware/stm/main1/third_party/icm45686"]
+	path = pochi_hardware/stm/main1/third_party/icm45686
+	url = https://github.com/tdk-invn-oss/motion.mcu.icm45686.driver.git

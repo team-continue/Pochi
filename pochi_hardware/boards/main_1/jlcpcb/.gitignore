@@ -1,0 +1,4 @@
+gerber/
+*.db-journal
+*.db-wal
+*.db-shm

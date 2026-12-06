@@ -1,4 +1,7 @@
 (sym_lib_table
 	(version 7)
 	(lib (name "ExternalLib") (type "KiCad") (uri "${KIPRJMOD}/../ExternalLib/ExternalLib.kicad_sym") (options "") (descr ""))
+	(lib (name "Pochi_Power") (type "KiCad") (uri "${KIPRJMOD}/Pochi_Power.kicad_sym") (options "") (descr "Board-specific power symbols; verified footprint pin mapping"))
+
+	(lib (name "Pochi_Interface") (type "KiCad") (uri "${KIPRJMOD}/Pochi_Interface.kicad_sym") (options "") (descr "Board interface IC symbols with manufacturer pin names"))
 )
