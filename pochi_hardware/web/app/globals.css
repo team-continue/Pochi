@@ -911,3 +911,32 @@ button {
 .calibration-save { justify-content: flex-start; }
 @media (max-width: 1150px) { .calibration-legs { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 650px) { .calibration-panel { margin: 0 10px 14px; padding: 14px; } .calibration-legs { grid-template-columns: 1fr; } }
+.launcher-command { display: flex; gap: 10px; margin: 18px 0 12px; flex-wrap: wrap; }
+.launcher-command input { flex: 1 1 420px; min-width: 0; border: 1px solid #40516b; border-radius: 6px; padding: 8px 10px; background: #17253b; color: #f1f5f9; font-family: ui-monospace, monospace; font-size: 13px; }
+.launcher-command input:disabled { opacity: .7; }
+.launcher-keys { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.launcher-output { height: 320px; overflow: auto; margin: 0; padding: 12px; border: 1px solid #2a3a51; border-radius: 8px; background: #0a1220; color: #cbd5e1; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
+.launcher-output:focus { outline: 2px solid #3b82f6; outline-offset: 1px; }
+
+/* Browser joystick: two independent pointer captures allow simultaneous touch. */
+.joystick-toolbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 18px 0; }
+.joystick-toolbar > span { color: #94a3b8; font-size: 13px; }
+.joystick-speed { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.joystick-speed input { width: 120px; accent-color: #38bdf8; }
+.joystick-sticks { display: grid; grid-template-columns: 1fr auto 1fr; gap: 24px; align-items: center; max-width: 850px; margin: 24px auto; }
+.joystick-stick-wrap { text-align: center; min-width: 0; }
+.joystick-stick-wrap > small { display: block; color: #94a3b8; font-size: 12px; margin-top: 12px; }
+.joystick-stick { position: relative; width: min(100%, 240px); aspect-ratio: 1; margin: 12px auto; border: 1px solid #3b607b; border-radius: 50%; background: radial-gradient(circle, #1d3750, #0b1525 72%); touch-action: none; user-select: none; cursor: grab; }
+.joystick-stick:focus-visible { outline: 2px solid #38bdf8; outline-offset: 5px; }
+.joystick-stick.is-disabled { opacity: .4; cursor: default; }
+.joystick-cross { position: absolute; background: #37516a; pointer-events: none; }
+.joystick-cross.horizontal { top: 50%; left: 10%; width: 80%; height: 1px; }
+.joystick-cross.vertical { left: 50%; top: 10%; height: 80%; width: 1px; }
+.joystick-knob { position: absolute; width: 28%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: #258ab5; border: 2px solid #73cbe8; box-shadow: 0 6px 18px #0008; pointer-events: none; }
+.joystick-readout { display: flex; flex-direction: column; gap: 10px; font: 13px ui-monospace, monospace; min-width: 110px; }
+.joystick-readout span { color: #94a3b8; font-size: 11px; }
+@media (max-width: 600px) {
+  .joystick-sticks { grid-template-columns: 1fr 1fr; gap: 16px; }
+  .joystick-readout { grid-column: 1 / -1; grid-row: 2; flex-direction: row; flex-wrap: wrap; justify-content: center; font-size: 12px; }
+  .joystick-stick-wrap > small { font-size: 10px; }
+}

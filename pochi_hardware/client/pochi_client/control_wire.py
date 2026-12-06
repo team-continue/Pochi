@@ -13,7 +13,7 @@ import time
 from .joint_layout import JOINTS
 from .protocol import (
     STATE_CAN_INITIALIZING, STATE_CAN_READY, STATE_REARM_REQUIRED,
-    STATE_TORQUE_ACTIVE, STATE_PACKET_BYTES, decode_state,
+    STATE_TORQUE_ACTIVE, STATE_FAULT_DAMPING, STATE_PACKET_BYTES, decode_state,
 )
 
 REQUEST = struct.Struct("<4sB3xIQ")
@@ -73,7 +73,8 @@ def decode_control_state(frame, *, received_ns=None):
 def state_snapshot(state, trace):
     """Hardware-control subset of the browser schema, preserving safety fields."""
     flags = state.header.flags
-    ready = bool(flags & STATE_CAN_READY)
+    fault_damping = bool(flags & STATE_FAULT_DAMPING)
+    ready = bool(flags & STATE_CAN_READY) and not fault_damping
     age_ms = max(0., (trace["server_sent_ns"]-trace["state_rx_ns"])/1e6)
     connected = age_ms <= 250
     motors = []
@@ -96,7 +97,8 @@ def state_snapshot(state, trace):
         text = f"ERROR 0x{m.error_code:08X}" if m.flags & 64 else ("MIT RUN" if enabled else "ENCODER LIVE" if live else "NO RESPONSE")
         motors.append(dict(id=m.motor_id, name=joint.name, positionRad=p,
             positionDeg=None if p is None else math.degrees(p), velocityRadS=finite(m.velocity_rad_s),
-            torqueNm=finite(m.torque_nm), targetRad=finite(m.command_position_rad),
+            torqueNm=finite(m.torque_nm), iqCurrentA=finite(m.iq_current_a),
+            targetRad=finite(m.command_position_rad),
             commandSequence=m.command_sequence, commandKp=m.command_kp, commandKd=m.command_kd,
             ageMs=None if m.last_rx_age_us==0xffffffff else m.last_rx_age_us/1000.,
             flags=m.flags, status=m.status, errorCode=m.error_code, state=text,
@@ -111,11 +113,11 @@ def state_snapshot(state, trace):
         "angularVelocityX":"angular_velocity_x", "angularVelocityY":"angular_velocity_y", "angularVelocityZ":"angular_velocity_z",
         "accelerationX":"acceleration_x", "accelerationY":"acceleration_y", "accelerationZ":"acceleration_z",
     }.items():imu_data[field]=finite(getattr(imu,source))
-    safety = "INITIALIZING" if flags & STATE_CAN_INITIALIZING else "MIT ACTIVE" if flags & STATE_TORQUE_ACTIVE else "READY / TORQUE OFF" if ready and flags & STATE_REARM_REQUIRED else "READY" if ready else "WAITING FOR MOTORS"
+    safety = "FAULT DAMPING" if fault_damping else "INITIALIZING" if flags & STATE_CAN_INITIALIZING else "MIT ACTIVE" if flags & STATE_TORQUE_ACTIVE else "READY / TORQUE OFF" if ready and flags & STATE_REARM_REQUIRED else "READY" if ready else "WAITING FOR MOTORS"
     return dict(type="state",connected=connected,connectedCount=sum(bool(m.flags & 2) and math.isfinite(m.position_rad) for m in state.motors),
         expectedCount=12,canEnableTorque=connected and ready and not unavailable,
         unavailableMotorIds=unavailable,torqueEnabled=bool(flags & STATE_TORQUE_ACTIVE),
         activeTorqueCount=active,requestedTorqueCount=requested,allTorqueEnabled=active==12,
-        safetyState=safety,rearmRequired=bool(flags & STATE_REARM_REQUIRED),
+        safetyState=safety,faultDamping=fault_damping,rearmRequired=bool(flags & STATE_REARM_REQUIRED),
         stateAgeMs=age_ms,stateSequence=state.header.sequence,teensyTimestampUs=state.header.timestamp_us,
         motors=motors,imu=imu_data,controlTiming=trace)

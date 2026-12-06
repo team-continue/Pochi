@@ -1,4 +1,4 @@
-DUMP_BEGIN	version=1	model=RS03	motors=0-11
+DUMP_BEGIN	version=1	model=RS02	motors=0-11
 MOTOR_BEGIN	0
 P	0	0x0000	timeout	-1	--------
 P	0	0x0001	timeout	-1	--------

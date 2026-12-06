@@ -338,8 +338,9 @@ even if the browser remains connected. Missing controller commands for
 100 ms also disables torque. The UDP sender enforces this timeout on its
 own thread, including a stalled web event loop. Arming sends explicit
 keepalive messages during staggered CAN enables. Target frames never re-arm
-a stopped robot; a fresh explicit torque-ON is required. In all movement
-loops, loss of enabled torque aborts the controller.
+a stopped robot; a fresh explicit torque-ON is required. In walk / standup-walk,
+loss of enabled torque stops motion and latches fault damping while the process
+and diagnostics stay alive (see the fault-damping section below).
 
 The normal command on the Jetson is unchanged:
 
@@ -354,7 +355,8 @@ and the existing F710 START damping / pose assignments. The GUI is available
 at http://192.168.201.172:3000; operator stop controls remain on this server.
 
 Per-tick CSV rows are now serialized/flushed by a bounded background writer.
-Normal abort cleanup disables torque first, then drains CSV. A disk stall
+Explicit stop cleanup disables torque first, then drains CSV; walk ABORT keeps
+logging in fault damping until that stop. A disk stall
 never makes command production wait for a flush. Queue overflow or write
 failure is reported at shutdown; a hard process/power failure may lose the
 last roughly 100 ms of buffered records under normal storage throughput;
@@ -491,3 +493,128 @@ Logs: `logs/v19_walk_stop_4000/`. Deployment evidence:
 for 100 ms. The last observed tilt was 2.47 degrees and received motor fault
 codes were zero. The cause of the telemetry interruption is not established;
 this repository cleanup does not resolve that failure.
+
+
+## RS02 parameter-dump label correction (2026-10-14)
+
+On the Orin host, the motor model labels in
+`firmware/teensy41_test/dumps/robostride_parameters_20260905.{json,log}` and
+`firmware/teensy41_test/dumps/robostride_parameters_20260905_valid.{json,log}`
+were corrected from `RS03` to `RS02`. Only the JSON `motor_model` field and the
+log `DUMP_BEGIN` model label changed; captured parameter values and timestamps
+were preserved. The capture script and normal Teensy firmware already use RS02.
+This correction does not constitute a fresh motor-parameter readout.
+
+
+## Continuous telemetry and motor-current capture (2026-10-15)
+
+The web API automatically records every received, CRC-checked raw Teensy state
+under `logs/telemetry/*.pchi`, independently of browser/controller connections.
+Each record contains host wall-clock and monotonic receipt timestamps plus the
+unchanged 908-byte state (positions, velocities, torque, current, commands, IMU,
+fault bits and safety flags). Positions in this capture are Teensy coordinates,
+before host calibration offsets. Format details are in `logs/telemetry/format.json`.
+
+Disk output uses a bounded background queue and rotates 16 files of at most
+32 MiB each (512 MiB total, approximately 48 minutes at the measured 200 Hz).
+Old capture files are deleted first, including across API restarts. Disk stalls
+never wait in the command or state receiver; `GET /health` and browser state
+expose `telemetryLog` with the active path, written/dropped packet counts and
+storage errors. This directory is local to the Orin, not the browser PC.
+
+The Teensy requests filtered Iq (`0x701A`) round-robin, at most one read every
+5 ms, using only the 500–750 us idle window after a normal 1 ms CAN slot. This
+is nominally 16.7 Hz per motor and at most 400 additional CAN frames/s including
+replies (roughly 6% of a 1 Mbit/s bus including conservative frame overhead).
+The existing command-slot period and USB packet size do not change. Missing or
+older-than-120-ms current reads are NaN, not zero. JSON uses `iqCurrentA`; the
+selected joint shows Motor Iq, and walking CSV adds `iq_current_a_<joint>`.
+Filtered Iq is not DC supply current or an instantaneous phase-current peak;
+these logs cannot guarantee the exact current at an overcurrent trip.
+
+Export raw captures to per-motor CSV on the Orin:
+
+```sh
+.venv/bin/python -m pochi_client.telemetry_log logs/telemetry/*.pchi --output /tmp/pochi-telemetry.csv
+```
+
+Validation: 58 related tests, Teensy build/upload and frontend typecheck/build
+passed. A torque-off, 300-tick estimator/policy/CSV workload gave p95 compute
+10.73 -> 10.82 ms, command acceptance echo 8.84 -> 9.01 ms, no post-change
+20 ms compute overruns and no telemetry/storage drops. This is a passive test,
+not a walking stability test. Evidence: `logs/current_telemetry_20261015/`.
+Calibration SHA256 remained
+`d83b9ca9da9831314251c9dff25cc7ffdd48e355f85b3e143ea6187403c4208d`.
+
+The PlatformIO upload attempt entered HalfKay but failed during programming.
+A direct retry succeeded using the explicit Teensy 4.1 target:
+`/home/continue/.platformio/packages/tool-teensy/teensy_loader_cli --mcu=TEENSY41 -v -w .pio/build/teensy41/firmware.hex`
+from the firmware directory, with torque OFF. Restart the bridge/API after USB
+re-enumerates and verify 12 motors, IMU, torque OFF and zero faults.
+
+### 歩行・起立歩行の異常時ダンピング（2026-10-15）
+
+`run_walk_hardware.py` の `walk` / `standup-walk` は、ABORT後に制御接続とログを維持し、
+`FAULT DAMPING` で待機する。Teensyも稼働中のモーター故障・CAN応答断・RUN状態喪失を
+検出すると、Pythonの応答を待たず同状態へ入る。
+
+- 既にRUN中で正常な軸だけを Kp=0 / Kd=3、目標速度=0、フィードフォワードトルク=0 にする。
+- 故障・応答断・未起動の軸はOFF。故障解除やEnableを送らず、復帰した軸も自動で再ONしない。
+- 歩行方策・姿勢操作・START / `d` によるゲイン復帰をロックする。
+- CSVは `mode=fault-damping` に、原因・関節状態・故障・実電流を継続記録する。
+  IMU欠落を許容し、CSV出力が失敗してもダンピング待機を続ける。常時Telemetryも継続する。
+- `q` / Ctrl-C、GUIのTORQUE OFF / E-STOPで全OFF。制御切断・100ms指令途絶、
+  ホストからTeensyへの50ms通信途絶も従来どおり全OFF。
+- 再開には全OFF後の再初期化・故障解消と、制御プログラムの再起動・明示的な再ONが必要。
+
+ダンピングは速度に対する抵抗で、静止姿勢を保持するものではない。
+故障した軸自身の保護停止は維持され、全12軸にダンピングを保証するものではない。
+状態パケットのbit 7が `STATE_FAULT_DAMPING`、指令の軸flags bit 2が
+`COMMAND_FAULT_DAMPING`。パケット長は変更していない。Web APIの `/health` と状態に
+`faultDamping` / `safetyState=FAULT DAMPING` を表示する。
+
+
+### Telemetryの画面操縦桿
+
+Telemetry上部の「操縦桿」でタッチ／マウス対応の操縦画面を開けます。
+「起動」から開始した歩行プログラムに接続します。画面を開くだけでは起動・トルクONしません。
+画面上のLBは押すたびにON/OFFするフリップフロップです。左は前後・左右、右は旋回。
+指を離すとスティックは中央に戻ります。速度上限は初期20%、LB OFF時に変更できます。
+STARTはダンピング、A/B/X/Y/RBは立つ／しゃがむ／伏せる／自動屈伸／歩行復帰。
+停止・姿勢変更後はLBを入れ直します。終了はプログラム停止とトルクOFFです。
+
+ブラウザの入力は単一のWebSocketが所有し、20Hzで送信します。
+画面を閉じる・フォーカスを失う・非表示・切断時にはゼロに戻し、通信が300ms途絶した場合は
+サーバーと歩行プロセスの双方で無効化します。再接続でLBは自動復帰しません。
+実機F710のLBは従来どおり押している間だけ有効です。画面操縦中はF710の速度入力を抑止し、
+画面を閉じた後はF710のLBを一度離してから操作してください。
+
+
+## Kp comparison policies (2026-11-04)
+
+The program launcher has six comparison choices, Kp 140/120/100/80/60/40,
+all with Kd 1.5. They are completed seed42 policies with 500 additional
+updates from the same original deployed walk/stop model. The original policy
+remains a separate choice.
+
+In the browser, open **Pochiを起動する**, select a **歩行ポリシー**, then
+press **起動**. Stop the current program before selecting another policy.
+The existing keyboard, gamepad and browser joystick controls remain available.
+Changing the dropdown only edits the next command; it does not start motion.
+
+CLI examples from `/home/continue/Pochi`:
+
+```sh
+./pochi_hardware/run_kp_comparison.sh --list
+./pochi_hardware/run_kp_comparison.sh 80 --check-only
+# Requires connected motors/IMU, the normal preflight, and --yes for motion:
+./pochi_hardware/run_kp_comparison.sh 80 --mode standup-walk --yes --joystick-speed-limit 0.9
+```
+
+The wrapper validates model hashes, the canonical observation/action contract,
+reference posture and paired gains. Model/gain/guard overrides, including
+abbreviated options, are refused. Existing 16 Nm estimated-PD and 6 rad/s target
+guards, fault damping and emergency stop stay in the underlying runner.
+Logs are separated by Kp under `logs/kp_comparison_20261104/` with the normal
+metadata sidecars. These are simulation candidates; physical walking has not
+been validated by this deployment.

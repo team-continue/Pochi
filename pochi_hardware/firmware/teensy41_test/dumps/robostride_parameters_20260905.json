@@ -2,7 +2,7 @@
   "format": "pochi.robostride.parameter-dump.v1",
   "captured_at_utc": "2026-09-05T08:11:21.942292+00:00",
   "device": "/dev/ttyACM0",
-  "motor_model": "RS03",
+  "motor_model": "RS02",
   "motor_ids": [
     0,
     1,

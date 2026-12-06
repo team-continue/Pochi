@@ -12,6 +12,8 @@ import {
   Activity,
   Box,
   Gauge,
+  Gamepad2,
+  Play,
   Power,
   Radio,
   RotateCcw,
@@ -31,6 +33,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { CalibrationPanel, EMPTY_CALIBRATION, type CalibrationState } from '@/components/calibration-panel';
+import { JoystickPanel } from '@/components/joystick-panel';
+import { EMPTY_LAUNCHER, LauncherPanel, type LauncherState } from '@/components/launcher-panel';
 
 type ConnectionState = 'connecting' | 'connected' | 'disconnected';
 
@@ -44,6 +48,7 @@ type MotorState = {
   positionDeg: number | null;
   velocityRadS: number | null;
   torqueNm: number | null;
+  iqCurrentA: number | null;
   targetRad: number;
   tempMosC: number | null;
   busVoltageV: number | null;
@@ -85,6 +90,7 @@ type RobotState = {
   allTorqueEnabled: boolean;
   safetyState: string;
   calibration: CalibrationState;
+  launcher?: LauncherState;
   controllerConnected: boolean;
   initializing: boolean;
   rearmRequired: boolean;
@@ -132,6 +138,7 @@ const EMPTY_MOTORS: MotorState[] = JOINTS.map(
     positionDeg: null,
     velocityRadS: null,
     torqueNm: null,
+    iqCurrentA: null,
     targetRad: 0,
     tempMosC: null,
     busVoltageV: null,
@@ -751,6 +758,9 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState(0);
   const [calibrationOpen, setCalibrationOpen] = useState(false);
   const calibration = state.calibration ?? EMPTY_CALIBRATION;
+  const launcher = state.launcher ?? EMPTY_LAUNCHER;
+  const [launcherOpen, setLauncherOpen] = useState(false);
+  const [joystickOpen, setJoystickOpen] = useState(false);
   const selected =
     state.motors.find((motor) => motor.id === selectedId) ?? state.motors[0];
   const [localTargetDeg, setLocalTargetDeg] = useState(0);
@@ -862,6 +872,10 @@ export default function Home() {
           <span className="top-metric">
             <Gauge /> {numberText(state.stats.rttMs, 2)} ms
           </span>
+          <Button variant={launcher.running ? 'default' : 'outline'} onClick={() => setLauncherOpen(true)}>
+            <Play />{launcher.running ? '実行中' : '起動'}</Button>
+          <Button variant={joystickOpen ? "default" : "outline"} onClick={() => setJoystickOpen(open => !open)}>
+            <Gamepad2 />操縦桿</Button>
           <Button variant="outline" onClick={() => setCalibrationOpen(true)}><RotateCcw />キャリブレーション</Button>
           <Button
             size="lg"
@@ -882,6 +896,12 @@ export default function Home() {
           </Button>
         </div>
       </header>
+
+      {launcherOpen && <LauncherPanel launcher={launcher} connected={connection === 'connected'}
+        send={send} controlError={controlError} onClose={() => setLauncherOpen(false)} />}
+
+      {joystickOpen && <JoystickPanel launcher={launcher} connected={connection === "connected"}
+        send={send} controlError={controlError} onClose={() => setJoystickOpen(false)} />}
 
       {calibrationOpen && <CalibrationPanel calibration={calibration} motors={state.motors}
         connected={hardwareLive} canStart={state.canEnableTorque && !state.torqueRequested && !state.controllerConnected}
@@ -967,6 +987,11 @@ export default function Home() {
             <span>Mechanical position</span>
             <strong>{numberText(selected.positionDeg, 2)}°</strong>
             <small>{numberText(selected.positionRad, 4)} rad</small>
+          </div>
+
+          <div className="metrics-grid">
+            <Metric label="Motor Iq" value={`${numberText(selected.iqCurrentA, 2)} A`} />
+            <Metric label="Torque" value={`${numberText(selected.torqueNm, 2)} Nm`} />
           </div>
 
           <form

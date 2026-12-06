@@ -8,6 +8,7 @@ dependencies = [
   # run_standup_hardware.py and run_walk_hardware.py drive pochi_rl's control
   # code, which is numpy.
   "numpy>=2.0.0",
+  "pyrealsense2>=2.55",
   "pyserial>=3.5",
   # run_walk_hardware.py runs pochi_rl's learned-policy checkpoints through
   # torch. CPU only -- the actor is a small MLP, and PyPI's default torch

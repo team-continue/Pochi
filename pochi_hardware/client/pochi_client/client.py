@@ -77,6 +77,7 @@ class PochiClient:
         self._send_times: dict[int, float] = {}
         self._previous_state_sequence: int | None = None
         self._previous_state_arrival = 0.0
+        self.telemetry_recorder = None
 
     def start(self) -> PochiClient:
         if self._running.is_set():
@@ -407,6 +408,8 @@ class PochiClient:
 
     def _record_state(self, state: StatePacket, raw_packet=b"") -> None:
         arrived_ns = time.monotonic_ns()
+        if self.telemetry_recorder is not None and raw_packet:
+            self.telemetry_recorder.record(raw_packet, received_ns=arrived_ns)
         arrived = arrived_ns/1e9
         with self._state_condition:
             self._latest_state = state

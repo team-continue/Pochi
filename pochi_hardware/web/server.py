@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from .calibration import CalibrationSession
+from .launcher import ProcessLauncher
 from collections.abc import AsyncIterator
 
 import uvicorn
@@ -29,6 +30,9 @@ from pochi_client import (
     MotorCommand,
     PochiClient,
 )
+
+from pochi_client.protocol import STATE_FAULT_DAMPING, COMMAND_FAULT_DAMPING
+from pochi_client.telemetry_log import TelemetryRecorder
 
 from pochi_client.control_wire import PROBE, decode_request, encode_control_state
 
@@ -94,6 +98,7 @@ class WebControlService:
         self.kp = kp
         self.kd = kd
         self.torque_enabled = False
+        self.fault_damping = False
         self._requested_motor_ids: set[int] = set()
         self.emergency_stop = False
         self._enable_pending_until = 0.0
@@ -158,7 +163,8 @@ class WebControlService:
                 targets[motor_id] = max(low, min(high, value))
                 commands.append(MotorCommand(
                     motor_id=motor_id, control_mode=CONTROL_MIT,
-                    flags=COMMAND_ENABLE if motor_id in self._requested_motor_ids else 0,
+                    flags=(COMMAND_ENABLE if motor_id in self._requested_motor_ids else 0)
+                          | (COMMAND_FAULT_DAMPING if self.fault_damping else 0),
                     position_rad=targets[motor_id], velocity_rad_s=0.,
                     kp=self.kp, kd=self.kd, torque_nm=0.))
             if trace is None:
@@ -213,6 +219,8 @@ class WebControlService:
         ]
 
     def enable_all(self) -> None:
+        if self.fault_damping:
+            raise ValueError("fault damping is latched; turn all torque OFF before rearming")
         state = self.client.latest_state()
         if state is None or not (state.header.flags & STATE_CAN_READY):
             raise ValueError("Teensy is still initializing; wait for READY before enabling torque")
@@ -256,6 +264,7 @@ class WebControlService:
     def disable_all(self, *, preserve_calibration_save=False) -> None:
         with self._lock:
             self.client.disable_all()
+            self.fault_damping = False
             self.torque_enabled = False
             self._requested_motor_ids.clear()
             self._enable_pending_until = 0.0
@@ -265,6 +274,8 @@ class WebControlService:
         self.calibration.torque_off(preserve_save=preserve_calibration_save)
 
     def set_motor_enabled(self, motor_id: int, enabled: bool) -> None:
+        if enabled and self.fault_damping:
+            raise ValueError("fault damping is latched; turn all torque OFF before rearming")
         if isinstance(motor_id, bool) or motor_id not in JOINT_BY_ID:
             raise ValueError("motorId must be an integer from 0 through 11")
 
@@ -334,8 +345,8 @@ class WebControlService:
             raise ValueError("gains.kd must be finite and between 0 and 5")
 
         with self._lock:
-            self.kp = kp
-            self.kd = kd
+            self.kp = 0.0 if self.fault_damping else kp
+            self.kd = 3.0 if self.fault_damping else kd
             targets = tuple(self._targets[i] for i in range(12))
         self.set_targets(targets)
 
@@ -357,6 +368,7 @@ class WebControlService:
     def emergency_stop_all(self) -> None:
         with self._lock:
             self.client.emergency_stop()
+            self.fault_damping = False
             self.emergency_stop = True
             self.torque_enabled = False
             self._requested_motor_ids.clear()
@@ -366,11 +378,34 @@ class WebControlService:
 
         self.calibration.torque_off()
 
+    def enter_fault_damping(self, state=None) -> None:
+        """Latch zero stiffness on surviving requested motors; never re-enable."""
+        state = self.client.latest_state() if state is None else state
+        with self._lock:
+            self.fault_damping = True
+            self.kp, self.kd = 0.0, 3.0
+            by_id = {m.motor_id: m for m in getattr(state, 'motors', [])}
+            self._requested_motor_ids.intersection_update(
+                i for i, m in by_id.items()
+                if m.flags & MOTOR_CONNECTED and m.flags & MOTOR_ENABLE_REQUESTED
+                and not m.flags & MOTOR_FAULT and not m.error_code
+                and m.status == MOTOR_MODE_RUN and math.isfinite(m.position_rad)
+                and m.last_rx_age_us <= 250000)
+            for i in self._requested_motor_ids:
+                self._targets[i] = by_id[i].position_rad
+            targets = tuple(self._targets[i] for i in range(12))
+            self._enable_pending_until = 0.0
+        self.set_targets(targets)
+
     def _sync_firmware_safety(self, state: object | None) -> None:
         if state is None:
             return
         header = getattr(state, "header", None)
         flags = getattr(header, "flags", 0)
+        if flags & STATE_FAULT_DAMPING:
+            if self.torque_enabled:
+                self.enter_fault_damping(state)
+            return
         firmware_active = bool(flags & STATE_TORQUE_ACTIVE)
         rearm_required = bool(flags & STATE_REARM_REQUIRED)
         should_disable = False
@@ -456,6 +491,9 @@ class WebControlService:
             self.touch_control()
         if message_type == "controlHeartbeat" and controller:
             return
+        if message_type == "faultDamping" and controller:
+            self.enter_fault_damping()
+            return
         if message_type == "targets":
             self.set_targets(message.get("positionsRad", ()))
             return
@@ -526,6 +564,8 @@ class WebControlService:
             safety_state = "NO DATA"
         elif firmware_initializing:
             safety_state = "INITIALIZING"
+        elif state_flags & STATE_FAULT_DAMPING or self.fault_damping:
+            safety_state = "FAULT DAMPING"
         elif torque_active:
             safety_state = "MIT ACTIVE"
         elif firmware_ready and rearm_required:
@@ -549,6 +589,7 @@ class WebControlService:
                         "positionDeg": None,
                         "velocityRadS": None,
                         "torqueNm": None,
+                        "iqCurrentA": None,
                         "targetRad": targets[joint.motor_id],
                         "tempMosC": None,
                         "busVoltageV": None,
@@ -576,6 +617,7 @@ class WebControlService:
             motor_can_enable = (
                 firmware_ready
                 and connected
+                and not self.fault_damping
                 and not bool(motor.flags & MOTOR_FAULT)
                 and position_value is not None
                 and low <= position_value <= high
@@ -591,6 +633,7 @@ class WebControlService:
                     "positionDeg": None if position_value is None else math.degrees(position_value),
                     "velocityRadS": _finite(motor.velocity_rad_s),
                     "torqueNm": _finite(motor.torque_nm),
+                    "iqCurrentA": _finite(motor.iq_current_a),
                     "targetRad": targets[joint.motor_id],
                     "tempMosC": _finite(motor.temp_mos_c),
                     "busVoltageV": _finite(motor.bus_voltage_v),
@@ -670,7 +713,8 @@ class WebControlService:
             "connected": self.client.connected,
             "connectedCount": connected_count,
             "expectedCount": len(JOINTS),
-            "canEnableTorque": not unavailable and self.client.connected and firmware_ready,
+            "canEnableTorque": not self.fault_damping and not unavailable and self.client.connected and firmware_ready,
+            "faultDamping": self.fault_damping,
             "unavailableMotorIds": unavailable,
             "torqueEnabled": torque_active,
             "torqueRequested": torque_requested,
@@ -686,6 +730,7 @@ class WebControlService:
             "motors": motors,
             "calibration": self.calibration.snapshot(),
             "controllerConnected": self.control_owner is not None,
+            "telemetryLog": self.client.telemetry_recorder.status() if getattr(self.client, "telemetry_recorder", None) else None,
             "imu": imu_payload,
             "stats": {
                 "stateHz": stats.state_hz,
@@ -701,15 +746,19 @@ class WebControlService:
 def create_app(client: PochiClient | None = None) -> FastAPI:
     hardware_client = client or PochiClient(calibration_path=CALIBRATION_PATH)
     service = WebControlService(hardware_client)
+    launcher = ProcessLauncher()
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         hardware_client.disable_all()
+        recorder = TelemetryRecorder(Path(__file__).resolve().parents[2] / "logs" / "telemetry")
+        hardware_client.telemetry_recorder = recorder
         hardware_client.start()
         async def calibration_loop():
             while True:
                 service._sync_firmware_safety(hardware_client.latest_state())
                 service.calibration.tick()
+                launcher.check_joystick_timeout()
                 await asyncio.sleep(.02)
         calibration_task = asyncio.create_task(calibration_loop())
         try:
@@ -717,11 +766,32 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
         finally:
             calibration_task.cancel()
             await asyncio.gather(calibration_task, return_exceptions=True)
+            await asyncio.to_thread(launcher.shutdown)
             service.disable_all()
             hardware_client.close()
+            recorder.close()
 
     app = FastAPI(title="Pochi Web Control", lifespan=lifespan)
     app.state.control_service = service
+    app.state.launcher = launcher
+
+    def handle_launcher_message(message: dict[str, object], browser: object) -> bool:
+        message_type = message.get("type")
+        if message_type == "launcherJoystick":
+            launcher.joystick(browser, message)
+        elif message_type == "launcherJoystickRelease":
+            launcher.release_joystick(browser)
+        elif message_type == "launcherSetCommand":
+            launcher.set_command(message.get("command"))
+        elif message_type == "launcherStart":
+            launcher.start(message.get("command"))
+        elif message_type == "launcherStop":
+            launcher.stop()
+        elif message_type == "launcherKey":
+            launcher.send_key(message.get("key"))
+        else:
+            return False
+        return True
 
     @app.get("/health")
     async def health() -> JSONResponse:
@@ -732,6 +802,8 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
             {
                 "ok": True,
                 "hardwareConnected": snapshot["connected"],
+                "controllerConnected": snapshot["controllerConnected"],
+                "telemetryLog": snapshot["telemetryLog"],
                 "motorsConnected": snapshot["connectedCount"],
                 "imuConnected": imu["connected"],
                 "torqueEnabled": snapshot["torqueEnabled"],
@@ -739,6 +811,7 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
                 "requestedTorqueCount": snapshot["requestedTorqueCount"],
                 "canEnableTorque": snapshot["canEnableTorque"],
                 "safetyState": snapshot["safetyState"],
+                "faultDamping": snapshot["faultDamping"],
                 "rearmRequired": snapshot["rearmRequired"],
             }
         )
@@ -817,15 +890,17 @@ def create_app(client: PochiClient | None = None) -> FastAPI:
                     message = await asyncio.wait_for(websocket.receive_json(), timeout=1.0 / 30.0)
                     if not isinstance(message, dict):
                         raise ValueError("WebSocket messages must be JSON objects")
-                    service.handle_message(message, browser=websocket)
+                    if not handle_launcher_message(message, websocket):
+                        service.handle_message(message, browser=websocket)
                 except TimeoutError:
                     pass
                 except ValueError as exc:
                     await websocket.send_json({"type": "error", "message": str(exc)})
-                await websocket.send_json(service.snapshot())
+                await websocket.send_json({**service.snapshot(), "launcher": launcher.snapshot()})
         except WebSocketDisconnect:
             pass
         finally:
+            launcher.release_joystick(websocket)
             if service.calibration.active and service.calibration.owner is websocket:
                 service.disable_all()
             service.unregister_browser()

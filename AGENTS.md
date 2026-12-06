@@ -2,7 +2,10 @@
 
 ## Execution host
 
-- Treat `/home/continue/Pochi` on the Orin host reached with `ssh pochi` as the source of truth for code edits.
+- Treat `/home/continue/Pochi` on the Orin host (`continue@192.168.201.172`) as the source of truth for code edits.
+- `ssh pochi` works only when the local SSH alias is configured. In the Linux workspace used on 2026-10-14, this alias did not resolve.
+- Password authentication to `continue@192.168.201.172` was verified on 2026-10-14; the Linux workspace's RSA and ECDSA keys were rejected.
+- Connect interactively with `ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no continue@192.168.201.172`. Reuse credentials already supplied in the active session.
 - Edit, build, flash, test hardware, and restart services directly on the Orin host.
 - Do not synchronize the Mac workspace to the Orin host with `rsync` unless the user explicitly requests it.
 - Keep generated and machine-local directories local to each host: `.git/`, `.venv/`, `node_modules/`, `.pio/`, `dist/`, `.vinext/`, and `.next/`.

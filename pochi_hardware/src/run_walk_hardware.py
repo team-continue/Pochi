@@ -58,6 +58,7 @@ from pochi_rl.task_spec import POCHI_TASK_SPEC
 
 from walk_target_limits import limit_walk_targets, limit_columns, limit_values
 from gamepad import Gamepad, pose_button_mapping
+from web_joystick import WebJoystick
 from gamepad_poses import GamepadPoseController
 from imu_stationary_reset import StationaryImuReset
 from walk_policy_profiles import (
@@ -143,11 +144,12 @@ def frame_sign(policy_joint_frame: str) -> np.ndarray:
     return _CANONICAL_SIGN if policy_joint_frame == "canonical" else _IDENTITY_SIGN
 
 
-def joint_targets(action: np.ndarray, sign: np.ndarray) -> np.ndarray:
+def joint_targets(action: np.ndarray, sign: np.ndarray, scale: float | None = None) -> np.ndarray:
     """Motor-frame position targets from a policy action.  The action is a
     delta on the default stance in the *policy's* frame, so it is the delta
-    that gets the sign, not the sum."""
-    return _DEFAULT_JOINT_POS + POCHI_TASK_SPEC.control.action_scale * (sign * action)
+    that gets the sign, not the sum.  ``scale`` is the profile's action scale."""
+    scale = POCHI_TASK_SPEC.control.action_scale if scale is None else scale
+    return _DEFAULT_JOINT_POS + scale * (sign * action)
 
 
 # What each slice of the 50-dim observation is, for the log's sidecar -- an
@@ -162,6 +164,13 @@ OBS_LAYOUT = (
     ("last_action", 12),
     ("gait_phase", GAIT_PHASE_DIM),
 )
+
+
+def obs_layout(profile) -> tuple[tuple[str, int], ...]:
+    """OBS_LAYOUT for a profile: no gait_phase slice when it has no clock."""
+    if profile.phase_dim == GAIT_PHASE_DIM:
+        return OBS_LAYOUT
+    return tuple(item for item in OBS_LAYOUT if item[0] != "gait_phase")
 
 
 def imu_reading(snapshot: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -317,6 +326,7 @@ def build_observation(
     elapsed_s: float,
     sign: np.ndarray,
     phase: np.ndarray | None = None,
+    joint_vel_scale: float = 1.0,
 ) -> np.ndarray:
     """The 50-dim actor input, in exactly the order the training env built it:
     base_lin_vel, base_ang_vel, projected_gravity, velocity_commands,
@@ -333,7 +343,7 @@ def build_observation(
             gravity_body,
             command,
             joint_pos_rel,
-            sign * joint_vel,
+            joint_vel_scale * (sign * joint_vel),
             last_action,
             phase,
         ]
@@ -430,9 +440,10 @@ async def run_dryrun(link: Link, args: argparse.Namespace) -> int:
         elapsed_s=0.0,
         sign=sign,
         phase=PhaseClock(get_profile(args)).observation(command),
+        joint_vel_scale=get_profile(args).joint_vel_scale,
     )
     action = policy_action(actor, obs, get_profile(args))
-    targets = joint_targets(action, sign)
+    targets = joint_targets(action, sign, get_profile(args).action_scale)
     limited = limit_walk_targets(
         targets, positions, velocities, positions, kp=args.kp, kd=args.kd,
         torque_limit_nm=args.walk_estimated_torque_limit_nm,
@@ -447,6 +458,15 @@ async def run_dryrun(link: Link, args: argparse.Namespace) -> int:
               f"max estimated PD={np.max(np.abs(limited.limited_pd_nm)):.3f} Nm")
 
     print(f"checkpoint:             {args.checkpoint}")
+    print(f"policy heading:         {'REVERSED (camera side = front)' if getattr(args, 'reverse_heading', False) else 'forward'}")
+    dry_depth = getattr(actor, "depth_source", None)
+    if dry_depth is not None:
+        frame = dry_depth.frame()
+        status = getattr(dry_depth, "last_status", {})
+        print(f"depth source:           {dry_depth.name} {getattr(dry_depth, 'info', '')}")
+        print(f"depth frame:            range [{float(frame.min()):.3f}, {float(frame.max()):.3f}] "
+              f"mean {float(frame.mean()):.3f}  age {status.get('depth_age_ms', '-')} ms  "
+              f"fallback {status.get('depth_fallback', '-')}")
     print(
         f"policy joint frame:     {args.policy_joint_frame} "
         f"(sign {' '.join(f'{value:+.0f}' for value in sign)})"
@@ -509,14 +529,19 @@ def run_metadata(args: argparse.Namespace, sign: np.ndarray) -> dict:
         "policy_joint_frame": args.policy_joint_frame,
         "omni": get_profile(args) is V19 or bool(args.omni),
         "policy_profile": args.policy_profile,
+        "policy_heading": ("reversed: policy front = physical rear; FL<->RR, FR<->RL, "
+                           "angles negated, body x/y negated; obs/action logged physical, "
+                           "command in policy frame") if getattr(args, "reverse_heading", False)
+                          else "forward",
         "command_ranges": command_ranges(args),
         "vx_range": list(command_ranges(args)["vx"]),
         "joint_sign": [float(value) for value in sign],
         "joint_names": list(JOINT_NAMES),
         "default_joint_pos_motor_frame": [float(q) for q in _DEFAULT_JOINT_POS],
-        "action_scale": float(POCHI_TASK_SPEC.control.action_scale),
+        "action_scale": float(get_profile(args).action_scale),
+        "joint_vel_obs_scale": float(get_profile(args).joint_vel_scale),
         "policy_hz": float(POCHI_TASK_SPEC.control.policy_hz),
-        "obs_layout": [{"name": name, "dim": dim} for name, dim in OBS_LAYOUT],
+        "obs_layout": [{"name": name, "dim": dim} for name, dim in obs_layout(get_profile(args))],
         "kp": float(args.kp),
         "kd": float(args.kd),
         "damping_kd": float(args.damping_kd),
@@ -537,7 +562,9 @@ def run_metadata(args: argparse.Namespace, sign: np.ndarray) -> dict:
         "state_estimator_version": BodyVelocityEstimator.version,
         "state_estimator_config": asdict(StateEstimatorConfig(
             contact_torque_threshold_nm=args.contact_torque_threshold)),
-        "gait_period_s": 1 / get_profile(args).frequency_hz,
+        "gait_period_s": (1 / get_profile(args).frequency_hz
+                          if get_profile(args).frequency_hz else None),
+        "depth_source": _depth_source_metadata(getattr(args, "_loaded_actor", None)),
         "phase_reset_on_stop": get_profile(args).reset_on_stop,
         "action_clip": get_profile(args).action_clip,
         "pose_buttons": pose_button_mapping(args.pose_button),
@@ -547,6 +574,19 @@ def run_metadata(args: argparse.Namespace, sign: np.ndarray) -> dict:
                              "auto_hold": args.auto_squat_hold},
         "started_unix": time.time(),
     }
+
+
+def _depth_source_metadata(actor) -> dict | None:
+    source = getattr(actor, "depth_source", None)
+    if source is None:
+        return None
+    meta = {"name": source.name, "path": str(getattr(source, "path", "")),
+            "refresh_every_ticks": actor.refresh_every}
+    if hasattr(source, "depth_scale"):  # live camera
+        meta.update(camera=source.info, depth_scale_m=source.depth_scale,
+                    max_age_s=source.max_age_s,
+                    fallback=source.fallback.name, preprocessing="deploy_example.preprocess_realsense_depth, rot90 k=+1")
+    return meta
 
 
 from async_csv import AsyncCsvWriter
@@ -573,6 +613,7 @@ class TickLogger:
         # `with` block -- the loop calls `.log()` many times before `.close()`.
         self._file = open(path, "w", newline="")  # noqa: SIM115
         self._writer = AsyncCsvWriter(self._file)
+        self._last_elapsed = 0.0
         self._columns = (
             ["t", "wall_clock", "mode", "cmd_vx", "cmd_vy", "cmd_wz"]
             + ["v_est_x", "v_est_y", "v_est_z"]
@@ -595,6 +636,7 @@ class TickLogger:
             + [f"motor_age_ms_{name}" for name in JOINT_NAMES]
             + [f"ack_{key}" for key in TIMING_COLUMNS]
             + ["estimator_compute_ms", "policy_compute_ms"]
+            + ["depth_age_ms", "depth_fallback"]
             + diagnostic_columns(JOINT_NAMES)
             + limit_columns(JOINT_NAMES)
             + ["imu_reset_count", "imu_reset_reason"]
@@ -602,6 +644,7 @@ class TickLogger:
             + [f"imu_raw_accel_{axis}" for axis in "xyz"]
             + [f"imu_gyro_bias_{axis}" for axis in "xyz"]
             + [f"imu_accel_bias_{axis}" for axis in "xyz"]
+            + [f"iq_current_a_{name}" for name in JOINT_NAMES]
         )
         self._writer.writerow(self._columns)
 
@@ -626,11 +669,14 @@ class TickLogger:
         estimator: BodyVelocityEstimator | None = None,
         snapshot: dict | None = None,
         limit_result=None,
+        event="",
+        abort_reason="",
     ) -> None:
         """One row per tick, including damping ticks -- a gap in `t` used to be
         the only trace those left, which made a log impossible to line up with
         wall-clock events.  `action`/`obs` are None on those (no policy ran);
         the columns stay, empty."""
+        self._last_elapsed = elapsed
         max_error_deg = float(np.degrees(np.abs(positions - previous_targets)).max())
         diag = estimator.diagnostics if estimator is not None else {}
         motor_ids, _ = joint_mapping()
@@ -648,13 +694,16 @@ class TickLogger:
         extra += [by_id.get(i, {}).get("ageMs", "") for i in motor_ids]
         extra += [(snapshot or {}).get("controlTiming", {}).get(key, "") for key in TIMING_COLUMNS]
         extra += [(snapshot or {}).get("tickTiming", {}).get(key, "") for key in ("estimator_ms", "policy_ms")]
+        extra += [(snapshot or {}).get("depthStatus", {}).get(key, "") for key in ("depth_age_ms", "depth_fallback")]
         faults = diagnostic_values(snapshot, motor_ids, JOINT_NAMES)
+        faults.update(event=event, abort_reason=abort_reason)
         extra += [faults.get(key, "") for key in diagnostic_columns(JOINT_NAMES)]
         extra += limit_values(limit_result) if limit_result is not None else [""] * len(limit_columns(JOINT_NAMES))
         reset = (snapshot or {}).get("imuReset", {})
         extra += [reset.get("count", ""), (reset.get("last_event") or {}).get("reason", "")]
         for field in ("raw_gyro", "raw_accel", "gyro_bias_rad_s", "accel_bias_m_s2"):
             extra += reset.get(field, [""]*3)
+        extra += [by_id.get(i, {}).get("iqCurrentA") for i in motor_ids]
         self._writer.writerow(
             [elapsed, time.time(), mode, *command, *v_body, *gyro, *gravity_body]
             + [max_error_deg]
@@ -663,7 +712,7 @@ class TickLogger:
             + list(torques)
             + list(new_targets)
             + (list(action) if action is not None else [""] * len(JOINT_NAMES))
-            + (list(obs) if obs is not None else [""] * OBS_DIM)
+            + (list(obs) + [""] * (OBS_DIM - len(obs)) if obs is not None else [""] * OBS_DIM)
             + extra
         )
         # Row serialization and flush run on a bounded background writer.
@@ -672,11 +721,15 @@ class TickLogger:
     def close(self, *, elapsed=None, reason="", snapshot=None, received_faults=None) -> None:
         final_row = None
         if elapsed is not None:
+            elapsed = max(elapsed, self._last_elapsed)
             motor_ids, _ = joint_mapping()
             values = diagnostic_values(snapshot, motor_ids, JOINT_NAMES, received_faults)
             values.update(t=elapsed, wall_clock=time.time(), mode="shutdown",
                           cmd_vx=0.0, cmd_vy=0.0, cmd_wz=0.0,
                           event="shutdown", abort_reason=reason)
+            by_id = {m["id"]: m for m in (snapshot or {}).get("motors", [])}
+            values.update({f"iq_current_a_{name}": by_id.get(i, {}).get("iqCurrentA")
+                           for i, name in zip(motor_ids, JOINT_NAMES, strict=True)})
             final_row = [values.get(key, "") for key in self._columns]
         self._writer.close(final_row=final_row)
         if self._writer.dropped_rows or self._writer.error:
@@ -712,6 +765,75 @@ async def _set_damping(link, args, enabled, *, gamepad=None, teleop=None):
     return targets
 
 
+async def _abort_damping_loop(link, args, motor_ids, reason, *, keys=None,
+                              logger=None, elapsed=0.0):
+    """Keep the controller and diagnostics alive after abort; q is the only action.
+
+    Motor survival / no-reenable are enforced independently by Teensy. Loss of
+    this control link still invokes the existing torque-off watchdogs.
+    """
+    loop = asyncio.get_running_loop()
+    own_keys = keys is None
+    own_logger = logger is None and bool(args.log_file)
+    if own_keys:
+        keys = asyncio.Queue()
+        loop.add_reader(sys.stdin.fileno(), lambda: keys.put_nowait(sys.stdin.read(1)))
+    try:
+        link.fresh_snapshot()  # Do not attempt continued operation on a dead link.
+        await link.send({"type": "faultDamping"})
+        if own_logger:
+            try:
+                logger = TickLogger(args.log_file, metadata=run_metadata(args, frame_sign(args.policy_joint_frame)))
+            except Exception as exc:
+                print(f"fault damping CSV unavailable: {exc}", file=sys.stderr)
+                own_logger = False
+        log_failed = False
+        print("\nABORT -> FAULT DAMPING: kp=0, kd=3; walking/poses locked. "
+              "[q] / Ctrl-C: torque OFF and quit", flush=True)
+        with _raw_terminal():
+            while True:
+                while not keys.empty():
+                    if keys.get_nowait().lower() in ("q", "\x03"):
+                        await disarm(link)
+                        return 130
+                snapshot = link.fresh_snapshot()
+                await link.send({"type": "controlHeartbeat"})
+                if logger and not log_failed:
+                    by_id = {m['id']: m for m in snapshot.get('motors', [])}
+                    def values(field):
+                        return np.array([by_id.get(i, {}).get(field)
+                                         if by_id.get(i, {}).get(field) is not None else np.nan
+                                         for i in motor_ids])
+                    positions = values('positionRad')
+                    try:
+                        logger.log(elapsed=elapsed, mode="fault-damping", command=np.zeros(3),
+                                   v_body=np.full(3, np.nan), gyro=np.full(3, np.nan),
+                                   gravity_body=np.full(3, np.nan), positions=positions,
+                                   velocities=values('velocityRadS'), torques=values('torqueNm'),
+                                   previous_targets=positions, new_targets=positions,
+                                   action=None, obs=None, snapshot=snapshot,
+                                   event="fault-damping", abort_reason=reason)
+                    except Exception as exc:
+                        log_failed = True
+                        print(f"fault damping CSV disabled: {exc}", file=sys.stderr)
+                elapsed += .02
+                await asyncio.sleep(.02)
+    except KeyboardInterrupt:
+        await disarm(link)
+        return 130
+    except Exception as exc:
+        print(f"\nfault damping unavailable: {exc} -- torque OFF", file=sys.stderr)
+        await disarm(link, emergency=True)
+        return 1
+    finally:
+        if own_keys:
+            loop.remove_reader(sys.stdin.fileno())
+        if own_logger:
+            received = getattr(link, 'received_faults', None)
+            logger.close(elapsed=elapsed, reason=reason, snapshot=getattr(link, 'snapshot', None),
+                         received_faults=received.by_motor if received is not None else None)
+
+
 async def _walk_loop(
     link: Link,
     args: argparse.Namespace,
@@ -730,10 +852,12 @@ async def _walk_loop(
         StateEstimatorConfig(contact_torque_threshold_nm=args.contact_torque_threshold)
     )
     profile = get_profile(args)
-    clock = PhaseClock(profile)
+    # Constructing the clock also resets a recurrent policy at the hand-over.
+    clock = PhaseClock(profile, on_reset=getattr(actor, "reset_state", None))
     ranges = command_ranges(args)
     vx_range = ranges["vx"]
     teleop = Teleop(ranges=ranges)
+    web_joystick = WebJoystick.from_environment()
     control_dt = 1.0 / POCHI_TASK_SPEC.control.policy_hz
     max_error_rad = math.radians(args.max_error_deg)
     sign = frame_sign(args.policy_joint_frame)
@@ -742,6 +866,12 @@ async def _walk_loop(
         f"policy joint frame: {args.policy_joint_frame} "
         f"(sign {' '.join(f'{value:+.0f}' for value in sign)})"
     )
+    if getattr(args, "reverse_heading", False):
+        print("policy heading: REVERSED -- the camera side (physical rear) is the front")
+    depth_source = getattr(actor, "depth_source", None)
+    depth_stale = False
+    if depth_source is not None:
+        print(f"depth source: {depth_source.name}")
     print(f"vx range: {vx_range[0]:+.2f} to {vx_range[1]:+.2f} m/s")
     if args.walk_estimated_torque_limit_nm or args.walk_target_rate_limit_rad_s:
         print(f"walk target guard: estimated PD limit={args.walk_estimated_torque_limit_nm:g} Nm, "
@@ -791,6 +921,14 @@ async def _walk_loop(
     try:
         with _raw_terminal():
             while True:
+                if link.fresh_snapshot().get("faultDamping", False):
+                    raise RuntimeError("firmware entered fault damping")
+                if web_joystick:
+                    web_joystick.poll()
+                    if web_joystick.changed:
+                        teleop.handle_key(" ")
+                        if gamepad:
+                            gamepad.require_deadman_release()
                 pose_actions = (getattr(gamepad, "consume_pose_actions", lambda: [])()
                                 if gamepad else [])
                 if gamepad and gamepad.consume_damping_toggle():
@@ -801,6 +939,8 @@ async def _walk_loop(
                     key = keys.get_nowait()
                     if key.lower() == "q" or key == "\x03":
                         raise KeyboardInterrupt
+                    if web_joystick and key.lower() in ("d", " ", "1", "2", "3", "4", "r"):
+                        web_joystick.disarm()
                     if key.lower() == "d":
                         damping = not damping
                         damping_changed = True
@@ -826,6 +966,8 @@ async def _walk_loop(
                     for action in pose_actions:
                         print("\n-> " + motion.request(action, targets))
                         teleop.handle_key(" ")
+                        if web_joystick:
+                            web_joystick.disarm()
                         if gamepad:
                             gamepad.require_deadman_release()
                         last_action = np.zeros(12)
@@ -835,6 +977,10 @@ async def _walk_loop(
                     teleop.command = np.zeros(3)
                     if gamepad and not gamepad.connected:
                         motion.pause()
+                elif web_joystick and web_joystick.claimed:
+                    teleop.command = web_joystick.command(ranges)
+                    if gamepad:
+                        gamepad.require_deadman_release()
                 elif gamepad:
                     teleop.update_gamepad(gamepad)
 
@@ -914,6 +1060,8 @@ async def _walk_loop(
                         clock.reset()
                         estimator.reset()
                         teleop.handle_key(" ")
+                        if web_joystick:
+                            web_joystick.disarm()
                         if gamepad:
                             gamepad.require_deadman_release()
                         print("\nstanding -- walk policy resumed; release LB before moving")
@@ -960,13 +1108,21 @@ async def _walk_loop(
                     elapsed_s=elapsed,
                     sign=sign,
                     phase=clock.observation(teleop.command),
+                    joint_vel_scale=profile.joint_vel_scale,
                 )
                 policy_started = time.monotonic_ns()
                 action = policy_action(actor, obs, profile)
                 snapshot["tickTiming"] = dict(estimator_ms=estimator_ms, policy_ms=(time.monotonic_ns()-policy_started)/1e6)
+                depth_status = getattr(depth_source, "last_status", None)
+                if depth_status is not None:
+                    snapshot["depthStatus"] = depth_status
+                    if depth_status["depth_fallback"] != "" and bool(depth_status["depth_fallback"]) != depth_stale:
+                        depth_stale = bool(depth_status["depth_fallback"])
+                        print("depth camera STALE -- feeding the flat-ground image" if depth_stale
+                              else "depth camera frames back", flush=True)
                 last_action = action
                 previous_targets = targets
-                policy_targets = joint_targets(action, sign)
+                policy_targets = joint_targets(action, sign, profile.action_scale)
                 limited = limit_walk_targets(
                     policy_targets, positions, velocities, previous_targets,
                     kp=args.kp, kd=args.kd,
@@ -1043,10 +1199,12 @@ async def _walk_loop(
         shutdown_reason = f"ABORT: {exc}"
         shutdown_snapshot = getattr(link, "snapshot", None) or locals().get("snapshot")
         print(f"\nABORT: {exc}", file=sys.stderr)
-        await disarm(link, emergency=True)
-        return 1
+        return await _abort_damping_loop(link, args, motor_ids, shutdown_reason,
+                                         keys=keys, logger=logger, elapsed=elapsed)
     finally:
         loop.remove_reader(sys.stdin.fileno())
+        if web_joystick:
+            web_joystick.close()
         if gamepad:
             if gamepad.connected:
                 loop.remove_reader(gamepad.fileno())
@@ -1054,7 +1212,7 @@ async def _walk_loop(
         if logger:
             received = getattr(link, "received_faults", None)
             logger.close(elapsed=elapsed, reason=shutdown_reason,
-                         snapshot=shutdown_snapshot or getattr(link, "snapshot", None),
+                         snapshot=getattr(link, "snapshot", None) or shutdown_snapshot,
                          received_faults=received.by_motor if received is not None else None)
 
 
@@ -1085,7 +1243,7 @@ async def run_command_test(args):
     if actor is None:
         actor = load_walk_policy(args)
     profile = get_profile(args)
-    clock = PhaseClock(profile)
+    clock = PhaseClock(profile, on_reset=getattr(actor, "reset_state", None))
     gamepad = _open_gamepad(args)
     if gamepad is None:
         print("command-test requires an available joystick", file=sys.stderr)
@@ -1099,7 +1257,7 @@ async def run_command_test(args):
     samples = []
     damping = False
     print("COMMAND TEST: synthetic robot state; motor transport is not opened", flush=True)
-    print(f"profile={profile.name} inference_hz={1/dt:g} phase_hz={profile.frequency_hz:g}", flush=True)
+    print(f"profile={profile.name} inference_hz={1/dt:g} phase_hz={profile.frequency_hz or 0:g}", flush=True)
     try:
         while time.monotonic() - start < args.duration:
             for notice in gamepad.poll():
@@ -1121,6 +1279,7 @@ async def run_command_test(args):
                 gravity_body=np.array([0., 0., -1.]), command=teleop.command,
                 joint_pos=_DEFAULT_JOINT_POS.copy(), joint_vel=np.zeros(12),
                 last_action=last_action, elapsed_s=0., sign=sign, phase=phase,
+                joint_vel_scale=profile.joint_vel_scale,
             )
             inference_start = time.monotonic()
             last_action = np.zeros(12) if damping else policy_action(actor, obs, profile)
@@ -1212,6 +1371,8 @@ async def _standup_loop(link, args, motor_ids, limits, start, standup_cfg, gamep
                     elapsed = 0.0
                     print("restarting stand-up from measured pose")
         snapshot = link.fresh_snapshot()
+        if snapshot.get("faultDamping", False):
+            raise RuntimeError("firmware entered fault damping during stand-up")
         measured = measured_positions(snapshot, motor_ids)
         if damping:
             if not snapshot.get("allTorqueEnabled", False):
@@ -1299,8 +1460,7 @@ async def run_standup_then_walk(link: Link, args: argparse.Namespace) -> int:
         return 130
     except Exception as exc:  # noqa: BLE001 - any surprise means stop the robot
         print(f"\nABORT during stand-up: {exc}", file=sys.stderr)
-        await disarm(link, emergency=True)
-        return 1
+        return await _abort_damping_loop(link, args, motor_ids, f"ABORT during stand-up: {exc}")
 
     finally:
         if gamepad:
@@ -1323,6 +1483,15 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument("--policy-profile", choices=tuple(PROFILES), default=V19.name)
     p.add_argument("--checkpoint", default=None)
+    p.add_argument(
+        "--reverse-heading", action="store_true",
+        help="field-depth-s18 only: treat the physical rear as the policy's front "
+        "(camera mounted at the rear). Legs swap FL<->RR, FR<->RL; forward "
+        "commands move towards the camera.")
+    p.add_argument(
+        "--depth-source", choices=("flat", "realsense"), default="flat",
+        help="field-depth-s18 only: 'flat' feeds the simulator's flat-ground image, "
+        "'realsense' the live D435 (falls back to the flat image if frames stop).")
     p.add_argument("--command-max-vx", type=float, default=0.5)
     p.add_argument("--command-max-vy", type=float, default=0.3)
     p.add_argument("--command-max-wz", type=float, default=0.6)

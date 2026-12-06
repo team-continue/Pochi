@@ -4,6 +4,7 @@ from .models import ClientStats
 from .protocol import (
     COMMAND_CLEAR_FAULT,
     COMMAND_ENABLE,
+    COMMAND_FAULT_DAMPING,
     CONTROL_DISABLED,
     CONTROL_MIT,
     FLAG_EMERGENCY_STOP,
@@ -14,6 +15,7 @@ from .protocol import (
     STATE_COMMAND_ALIVE,
     STATE_REARM_REQUIRED,
     STATE_TORQUE_ACTIVE,
+    STATE_FAULT_DAMPING,
     CommandPacket,
     Header,
     ImuState,
@@ -31,6 +33,7 @@ from .protocol import (
 __all__ = [
     "COMMAND_CLEAR_FAULT",
     "COMMAND_ENABLE",
+    "COMMAND_FAULT_DAMPING",
     "CONTROL_DISABLED",
     "CONTROL_MIT",
     "FLAG_EMERGENCY_STOP",
@@ -41,6 +44,7 @@ __all__ = [
     "STATE_COMMAND_ALIVE",
     "STATE_REARM_REQUIRED",
     "STATE_TORQUE_ACTIVE",
+    "STATE_FAULT_DAMPING",
     "ClientStats",
     "CommandPacket",
     "Header",

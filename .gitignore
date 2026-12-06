@@ -67,3 +67,6 @@ CATKIN_IGNORE
 # Per-robot encoder zeros and generated TypeScript build state
 pochi_hardware/calibration/
 *.tsbuildinfo
+
+# Web launcher command chosen on this robot
+pochi_hardware/web/launcher_config.json

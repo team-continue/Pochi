@@ -20,6 +20,7 @@ constexpr uint16_t USB_STATE_CAN_INITIALIZING = 1U << 3;
 constexpr uint16_t USB_STATE_CAN_READY = 1U << 4;
 constexpr uint16_t USB_STATE_REARM_REQUIRED = 1U << 5;
 constexpr uint16_t USB_STATE_TORQUE_ACTIVE = 1U << 6;
+constexpr uint16_t USB_STATE_FAULT_DAMPING = 1U << 7;
 
 constexpr size_t USB_HEADER_BYTES = 24;
 constexpr size_t USB_COMMAND_RECORD_BYTES = 24;
@@ -315,6 +316,7 @@ inline void send_state() {
   state_flags |= can3_ready() ? USB_STATE_CAN_READY : 0U;
   state_flags |= can3_rearm_required() ? USB_STATE_REARM_REQUIRED : 0U;
   state_flags |= can3_torque_active() ? USB_STATE_TORQUE_ACTIVE : 0U;
+  state_flags |= can3_detail::fault_damping ? USB_STATE_FAULT_DAMPING : 0U;
 
   write_header(USB_MESSAGE_STATE,
                state_flags,

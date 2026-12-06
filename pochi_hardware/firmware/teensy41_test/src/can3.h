@@ -9,6 +9,7 @@
 
 #include "robostride.h"
 #include "receive_age.h"
+#include "current_poll.h"
 
 constexpr uint8_t CAN3_FIRST_MOTOR_ID = 0;
 constexpr size_t CAN3_MOTOR_COUNT = 12;
@@ -51,6 +52,7 @@ enum : uint8_t {
 enum : uint16_t {
   CAN3_COMMAND_ENABLE = 1U << 0,
   CAN3_COMMAND_CLEAR_FAULT = 1U << 1,
+  CAN3_COMMAND_FAULT_DAMPING = 1U << 2,
 };
 
 enum : uint8_t {
@@ -184,6 +186,10 @@ inline bool initialization_stop_step = true;
 inline bool initialization_write_ok = false;
 inline bool initialization_pass_complete = false;
 inline bool run_mode_lost = false;
+inline bool fault_damping = false;
+constexpr float kFaultDampingKd = 3.0f;
+inline pochi::CurrentSample current_samples[CAN3_MOTOR_COUNT] = {};
+inline pochi::CurrentPollSchedule current_poll;
 
 inline bool host_communication_alive() {
   return has_command &&
@@ -289,6 +295,7 @@ inline void clear_enable_tracking() {
 }
 
 inline void begin_initialization(uint32_t now_us) {
+  fault_damping = false;
   ready = false;
   arm_granted = false;
   rearm_required = true;
@@ -341,6 +348,32 @@ inline bool run_initialization_step(uint32_t now_us) {
   return true;
 }
 
+// Latched degraded operation: only motors that are ALREADY running survive.
+// Never clear a fault, enable a motor, or restore stiffness in this state.
+inline void maintain_fault_damping(uint32_t now_us) {
+  fault_damping = true;
+  run_mode_lost = false;
+  for (size_t i = 0; i < CAN3_MOTOR_COUNT; ++i) {
+    const uint16_t bit = static_cast<uint16_t>(1U << i);
+    const bool surviving = (armed_enable_mask & bit) != 0U &&
+        enable_confirmed[i] && effective_enabled[i] &&
+        reported_mode_status[i] == kMotorModeRun &&
+        motors_connected(bit, now_us) && positions_safe(bit) &&
+        (commands[i].flags & CAN3_COMMAND_ENABLE) != 0U;
+    if (!surviving && (armed_enable_mask & bit) != 0U) {
+      motors[i].stopMotorNonBlocking(false);
+      last_stop_us[i] = now_us;
+      clear_motor_enable_tracking(i);
+      armed_enable_mask = static_cast<uint16_t>(armed_enable_mask & ~bit);
+    }
+    commands[i].kp = 0.0f;
+    commands[i].kd = kFaultDampingKd;
+    commands[i].velocity_rad_s = 0.0f;
+    commands[i].torque_nm = 0.0f;
+  }
+  enable_motor_index = CAN3_MOTOR_COUNT;
+}
+
 inline void update_safety_state(uint32_t now_us) {
   const bool host_alive = host_communication_alive();
   if (was_host_communication_alive && !host_alive) {
@@ -348,6 +381,15 @@ inline void update_safety_state(uint32_t now_us) {
     previous_enable_mask = requested_enable_mask(commands);
   }
   was_host_communication_alive = host_alive;
+
+  // A motor fault / CAN loss must not run global torque-off initialization.
+  // Switch at the firmware tick, before the host can react.
+  if (command_alive() && ready && arm_granted &&
+      (fault_damping || run_mode_lost ||
+       !motors_connected(armed_enable_mask, now_us))) {
+    maintain_fault_damping(now_us);
+    return;
+  }
 
   if (arm_granted &&
       (run_mode_lost ||
@@ -426,6 +468,11 @@ inline void receive_callback(const CAN_message_t &message) {
 
     float position_rad = NAN;
     const uint32_t receive_us = micros();
+    if (communication_type == Communication_Type_GetSingleParameter &&
+        parameter_index == pochi::kFilteredCurrentIndex &&
+        ((message.id >> 16) & 0xFFU) == 0U) {
+      current_samples[i].observe(motor.drw.iqf.data, receive_us);
+    }
     if (communication_type == Communication_Type_MotorRequest) {
       position_rad = motor.feedback.position_rad;
       motion_feedback_valid[i] = true;
@@ -548,6 +595,24 @@ inline bool can3_apply_commands(const Can3MitCommand *new_commands,
     return true;
   }
 
+  bool request_fault_damping = false;
+  for (size_t i = 0; i < CAN3_MOTOR_COUNT; ++i) {
+    request_fault_damping |= (commands[i].flags & CAN3_COMMAND_FAULT_DAMPING) != 0U;
+  }
+  if (request_fault_damping && arm_granted && ready) {
+    maintain_fault_damping(now_us);
+  }
+  if (fault_damping) {
+    if (enable_mask == 0U) {
+      begin_initialization(now_us);
+      zero_mask_seen_since_latch = true;
+    } else {
+      maintain_fault_damping(now_us);
+    }
+    previous_enable_mask = enable_mask;
+    return true;
+  }
+
   if (enable_mask == 0U) {
     for (size_t i = 0; i < CAN3_MOTOR_COUNT; ++i) {
       if ((armed_enable_mask & static_cast<uint16_t>(1U << i)) != 0U) {
@@ -647,6 +712,13 @@ inline void can3_loop() {
   using namespace can3_detail;
   const uint32_t now_us = micros();
   if (static_cast<uint32_t>(now_us - last_slot_us) < kMotorSlotIntervalUs) {
+    if (current_poll.due(now_us, now_us - last_slot_us, ready &&
+                         initialization_pass_complete && command_alive())) {
+      if (motors[current_poll.next_motor].requestParameterNonBlocking(
+              pochi::kFilteredCurrentIndex)) {
+        current_poll.sent(now_us, CAN3_MOTOR_COUNT);
+      }
+    }
     return;
   }
   last_slot_us = now_us;
@@ -714,6 +786,7 @@ inline void can3_loop() {
   }
 
   if (!enable_confirmed[index]) {
+    if (fault_damping) { return; }  // No Enable CAN frames while latched.
     if (!enable_goal_preloaded[index]) {
       enable_hold_position_rad[index] = encoder_position_rad[index];
       if (motors[index].sendMitCommand(
@@ -860,7 +933,10 @@ inline bool can3_get_telemetry(size_t index, Can3MotorTelemetry &telemetry) {
   }
   telemetry.temp_rotor_c = NAN;
   telemetry.bus_voltage_v = NAN;
-  telemetry.iq_current_a = NAN;
+  telemetry.iq_current_a = connected ? current_samples[index].fresh(now_us) : NAN;
+  if (std::isfinite(telemetry.iq_current_a)) {
+    telemetry.flags |= CAN3_STATE_DIAGNOSTICS_VALID;
+  }
   telemetry.rotation_count = INT32_MIN;
   telemetry.command_position_rad = command.position_rad;
   telemetry.command_velocity_rad_s = command.velocity_rad_s;
