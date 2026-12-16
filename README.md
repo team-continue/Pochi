@@ -40,5 +40,5 @@ ros2 launch core_launch navigation.launch.py environment:=real map_name:=curious
 ```
 Launch 引数の詳細はドキュメントサイトの「クイックスタート」を参照してください。
 
-実機ハードウェア、Teensy通信、Web joint viewerのセットアップは
+実機ハードウェア、STM32との通信、Web joint viewerのセットアップは
 [`pochi_hardware/README.md`](pochi_hardware/README.md)を参照してください。

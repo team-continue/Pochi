@@ -1,0 +1,171 @@
+{
+  "task": "Pochi-LP-ACRL-Blind-v19",
+  "checkpoint": "/data/k_suzuki/pochi_lp_acrl_artifacts/2026-10-08/2026-10-08_blind_v19_speed_search_gpu3/model_5999.pt",
+  "checkpoint_sha256": "a316a47bbcd2177730503611bddb0209dad3f161f50c1b33cc69ac48318aac36",
+  "completed_updates": 6000,
+  "model": "policy_v19_model5999.torchscript.pt",
+  "model_sha256": "a7a1c63d89fb4cd77b8a5648d38510d8029b89bfcaceb2d7859d2fa82471ad51",
+  "input": {
+    "dtype": "float32",
+    "shape": [
+      "batch",
+      50
+    ],
+    "layout": [
+      {
+        "name": "base_lin_vel",
+        "start": 0,
+        "stop": 3
+      },
+      {
+        "name": "base_ang_vel",
+        "start": 3,
+        "stop": 6
+      },
+      {
+        "name": "projected_gravity",
+        "start": 6,
+        "stop": 9
+      },
+      {
+        "name": "velocity_commands",
+        "start": 9,
+        "stop": 12
+      },
+      {
+        "name": "joint_pos_rel",
+        "start": 12,
+        "stop": 24
+      },
+      {
+        "name": "joint_vel_rel",
+        "start": 24,
+        "stop": 36
+      },
+      {
+        "name": "last_action",
+        "start": 36,
+        "stop": 48
+      },
+      {
+        "name": "gait_phase",
+        "start": 48,
+        "stop": 50
+      }
+    ]
+  },
+  "output": {
+    "dtype": "float32",
+    "shape": [
+      "batch",
+      12
+    ],
+    "kind": "mean action"
+  },
+  "normalization": "Included in model: (raw_obs - saved_mean)/(saved_std + 0.01)",
+  "policy_hz": 50.0,
+  "phase": {
+    "version": 1,
+    "frequency_hz": 1.5,
+    "peak_lift_above_last_contact_m": 0.05,
+    "swing_fraction": 0.4,
+    "foot_order": [
+      "FL",
+      "FR",
+      "RL",
+      "RR"
+    ],
+    "cycle_offsets": [
+      0.0,
+      0.5,
+      0.5,
+      0.0
+    ],
+    "standing": "all raw commands zero: clock reset and phase observation zero",
+    "observation": "48 body inputs followed by sin/cos; no terrain scan",
+    "reward": "continuous negative height/contact tracking costs; no touchdown bonus",
+    "training_reset": "random phase on moving episode resets; seeded RNG",
+    "play_reset": "phase zero"
+  },
+  "phase_clock": "Start at 0; advance 1.5*dt cycles while max(abs(command))>1e-6; reset to 0 at stop; observation [sin(2*pi*cycles),cos(2*pi*cycles)] while moving, [0,0] at stop",
+  "joint_names": [
+    "FL_hip_roll",
+    "FL_hip_pitch",
+    "FL_knee",
+    "FR_hip_roll",
+    "FR_hip_pitch",
+    "FR_knee",
+    "RL_hip_roll",
+    "RL_hip_pitch",
+    "RL_knee",
+    "RR_hip_roll",
+    "RR_hip_pitch",
+    "RR_knee"
+  ],
+  "default_joint_pos_policy_frame": [
+    0.0,
+    0.8,
+    -1.5,
+    0.0,
+    0.8,
+    -1.5,
+    0.0,
+    -0.8,
+    1.5,
+    0.0,
+    -0.8,
+    1.5
+  ],
+  "action_scale": 0.25,
+  "clip_actions": 4.0,
+  "last_action": "Previous clipped action in policy coordinates, before motor sign conversion; initially 12 zeros",
+  "body_frame": "x forward, y left, z up; rad/s angular velocity; unit gravity direction, not acceleration scaled by 9.81",
+  "hardware_mapping_from_remote_source": {
+    "host": "192.168.201.172",
+    "motor_ids_in_policy_order": [
+      2,
+      1,
+      0,
+      11,
+      10,
+      9,
+      5,
+      4,
+      3,
+      8,
+      7,
+      6
+    ],
+    "motor_sign_in_policy_order": [
+      -1,
+      -1,
+      -1,
+      -1,
+      1,
+      1,
+      1,
+      -1,
+      -1,
+      1,
+      1,
+      1
+    ],
+    "q_policy": "motor_sign * calibrated_q_motor",
+    "q_target_motor": "motor_sign * (q_default_policy + 0.25*clip(action,-4,4)); apply calibrated encoder offsets if required",
+    "encoder_zero_calibration_verified": false
+  },
+  "simulation_pd": {
+    "kp": 140.0,
+    "kd": 1.5
+  },
+  "real_robot_validation": "Not performed; do not treat export equality as hardware validation",
+  "validation": {
+    "observations": 4096,
+    "standing_observations": 512,
+    "in_process_max_abs_error": 0.0,
+    "torch_only_process": {
+      "max_abs_error": 0.0
+    },
+    "frozen_sources_verified": 141
+  }
+}

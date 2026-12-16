@@ -1,0 +1,460 @@
+{
+  "task": "Pochi-V19-Walk-Stop-20261013",
+  "checkpoint": "/home/srg/ws/pochi_walk_stop_20261013/training/run/model_3999.pt",
+  "checkpoint_sha256": "43cee7ac51e6a44906226c7d4fa18f923c7f0105984b50f9f78cffc65d7b2443",
+  "completed_updates": 4000,
+  "model": "policy.torchscript.pt",
+  "model_sha256": "c55a9c53849d0d6a9e818da38a7dc889b81f13246afa0659de5d3adc5ba70198",
+  "input": {
+    "dtype": "float32",
+    "shape": [
+      "batch",
+      50
+    ],
+    "layout": [
+      {
+        "name": "base_lin_vel",
+        "start": 0,
+        "stop": 3
+      },
+      {
+        "name": "base_ang_vel",
+        "start": 3,
+        "stop": 6
+      },
+      {
+        "name": "projected_gravity",
+        "start": 6,
+        "stop": 9
+      },
+      {
+        "name": "velocity_commands",
+        "start": 9,
+        "stop": 12
+      },
+      {
+        "name": "joint_pos_rel",
+        "start": 12,
+        "stop": 24
+      },
+      {
+        "name": "joint_vel_rel",
+        "start": 24,
+        "stop": 36
+      },
+      {
+        "name": "last_action",
+        "start": 36,
+        "stop": 48
+      },
+      {
+        "name": "gait_phase",
+        "start": 48,
+        "stop": 50
+      }
+    ]
+  },
+  "output": {
+    "dtype": "float32",
+    "shape": [
+      "batch",
+      12
+    ],
+    "kind": "mean action"
+  },
+  "normalization": "Included in model: (raw_obs - saved_mean)/(saved_std + 0.01)",
+  "policy_hz": 50.0,
+  "phase": {
+    "version": 1,
+    "frequency_hz": 1.5,
+    "peak_lift_above_last_contact_m": 0.05,
+    "swing_fraction": 0.4,
+    "foot_order": [
+      "FL",
+      "FR",
+      "RL",
+      "RR"
+    ],
+    "cycle_offsets": [
+      0.0,
+      0.5,
+      0.5,
+      0.0
+    ],
+    "standing": "all raw commands zero: clock reset and phase observation zero",
+    "observation": "48 body inputs followed by sin/cos; no terrain scan",
+    "reward": "continuous negative height/contact tracking costs; no touchdown bonus",
+    "training_reset": "random phase on moving episode resets; seeded RNG",
+    "play_reset": "phase zero"
+  },
+  "phase_clock": "Start at 0; advance 1.5*dt cycles while max(abs(command))>1e-6; reset to 0 at stop; observation [sin(2*pi*cycles),cos(2*pi*cycles)] while moving, [0,0] at stop",
+  "joint_names": [
+    "FL_hip_roll",
+    "FL_hip_pitch",
+    "FL_knee",
+    "FR_hip_roll",
+    "FR_hip_pitch",
+    "FR_knee",
+    "RL_hip_roll",
+    "RL_hip_pitch",
+    "RL_knee",
+    "RR_hip_roll",
+    "RR_hip_pitch",
+    "RR_knee"
+  ],
+  "default_joint_pos_policy_frame": [
+    0.0,
+    0.8,
+    -1.5,
+    0.0,
+    0.8,
+    -1.5,
+    0.0,
+    -0.8,
+    1.5,
+    0.0,
+    -0.8,
+    1.5
+  ],
+  "action_scale": 0.25,
+  "clip_actions": 4.0,
+  "last_action": "Previous clipped action in policy coordinates, before motor sign conversion; initially 12 zeros",
+  "body_frame": "x forward, y left, z up; rad/s angular velocity; unit gravity direction, not acceleration scaled by 9.81",
+  "hardware_mapping_from_remote_source": {
+    "host": "192.168.201.172",
+    "motor_ids_in_policy_order": [
+      2,
+      1,
+      0,
+      11,
+      10,
+      9,
+      5,
+      4,
+      3,
+      8,
+      7,
+      6
+    ],
+    "motor_sign_in_policy_order": [
+      -1,
+      -1,
+      -1,
+      -1,
+      1,
+      1,
+      1,
+      -1,
+      -1,
+      1,
+      1,
+      1
+    ],
+    "q_policy": "motor_sign * calibrated_q_motor",
+    "q_target_motor": "motor_sign * (q_default_policy + 0.25*clip(action,-4,4)); apply calibrated encoder offsets if required",
+    "encoder_zero_calibration_verified": false
+  },
+  "simulation_pd": {
+    "kp": 140.0,
+    "kd": 1.5
+  },
+  "real_robot_validation": "Not performed",
+  "validation": {
+    "observations": 4096,
+    "standing_observations": 512,
+    "torchscript_max_abs_error": 0.0
+  },
+  "variant": "walk_stop_16nm",
+  "safety_contract": {
+    "effort_limit_nm": 16.0,
+    "saturation_effort_nm": 16.0,
+    "kp": 140.0,
+    "kd": 1.5,
+    "policy_hz": 50,
+    "physics_hz": 400,
+    "required_target_guard": {
+      "walk_estimated_torque_limit_nm": 16.0,
+      "walk_target_rate_limit_rad_s": 6.0,
+      "priority": "torque over slew; hardware aborts infeasible travel intersection"
+    },
+    "soft_torque_penalty_threshold_nm": 12.0,
+    "last_action_semantics": "raw clipped policy action, before target guard",
+    "command_protocol": {
+      "version": 3,
+      "max_abs_vx_vy_wz": [
+        0.5,
+        0.3,
+        0.6
+      ],
+      "axis_edges": [
+        [
+          0.001,
+          0.01,
+          0.02,
+          0.04,
+          0.06,
+          0.1,
+          0.16,
+          0.24,
+          0.32,
+          0.4,
+          0.5
+        ],
+        [
+          0.0004,
+          0.003,
+          0.005,
+          0.01,
+          0.025,
+          0.04,
+          0.08,
+          0.12,
+          0.18,
+          0.24,
+          0.3
+        ],
+        [
+          0.005,
+          0.02,
+          0.05,
+          0.1,
+          0.15,
+          0.2,
+          0.3,
+          0.4,
+          0.45,
+          0.5,
+          0.6
+        ]
+      ],
+      "catalog_directions": [
+        [
+          "forward",
+          [
+            -1,
+            0,
+            0
+          ]
+        ],
+        [
+          "forward",
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        [
+          "lateral",
+          [
+            0,
+            -1,
+            0
+          ]
+        ],
+        [
+          "lateral",
+          [
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          "yaw",
+          [
+            0,
+            0,
+            -1
+          ]
+        ],
+        [
+          "yaw",
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        [
+          "diagonal",
+          [
+            -1,
+            -1,
+            0
+          ]
+        ],
+        [
+          "diagonal",
+          [
+            -1,
+            1,
+            0
+          ]
+        ],
+        [
+          "diagonal",
+          [
+            1,
+            -1,
+            0
+          ]
+        ],
+        [
+          "diagonal",
+          [
+            1,
+            1,
+            0
+          ]
+        ],
+        [
+          "arc",
+          [
+            -1,
+            0,
+            -1
+          ]
+        ],
+        [
+          "arc",
+          [
+            -1,
+            0,
+            1
+          ]
+        ],
+        [
+          "arc",
+          [
+            1,
+            0,
+            -1
+          ]
+        ],
+        [
+          "arc",
+          [
+            1,
+            0,
+            1
+          ]
+        ],
+        [
+          "omni",
+          [
+            -1,
+            -1,
+            -1
+          ]
+        ],
+        [
+          "omni",
+          [
+            -1,
+            -1,
+            1
+          ]
+        ],
+        [
+          "omni",
+          [
+            -1,
+            1,
+            -1
+          ]
+        ],
+        [
+          "omni",
+          [
+            -1,
+            1,
+            1
+          ]
+        ],
+        [
+          "omni",
+          [
+            1,
+            -1,
+            -1
+          ]
+        ],
+        [
+          "omni",
+          [
+            1,
+            -1,
+            1
+          ]
+        ],
+        [
+          "omni",
+          [
+            1,
+            1,
+            -1
+          ]
+        ],
+        [
+          "omni",
+          [
+            1,
+            1,
+            1
+          ]
+        ]
+      ],
+      "fixed_episode_sampling": "0.8 signed-LP + 0.2 first-four low-speed bands",
+      "retention_fraction": 0.2,
+      "standing_episode_fraction": 0.25,
+      "transition_episode_fraction": 0.35,
+      "transition_interval_s": [
+        2.0,
+        4.0
+      ],
+      "auxiliary_task_sampling": "equal directions/signs, bands 3..6 of the low-speed catalog",
+      "auxiliary_episode_lp_credit": false,
+      "command_frame": "robot body vx,vy,wz; nonselected axes exactly zero",
+      "terrain": "native infinite plane; no artificial terrain-edge timeout",
+      "speed_ceilings_are_search_bounds": true,
+      "competence_gates": false
+    },
+    "scope": "Torque is a PD estimate; electrical current peaks are not simulated directly",
+    "simulated_dynamics": {
+      "target_delay_s": [
+        0.0,
+        0.02
+      ],
+      "motor_reaction_s": [
+        0.0,
+        0.015
+      ],
+      "strength_fraction": [
+        0.85,
+        1.0
+      ],
+      "encoder_offset_rad": [
+        -0.025,
+        0.025
+      ]
+    },
+    "actor_velocity_proxy": {
+      "cutoff_hz": 4.0,
+      "max_acceleration_m_s2": 3.0,
+      "bias_m_s": [
+        -0.03,
+        0.03
+      ]
+    },
+    "fall_termination_deg": 45.0,
+    "training_initial_joint_offset_rad": [
+      -0.12,
+      0.12
+    ],
+    "training_initial_roll_pitch_rad": [
+      -0.06,
+      0.06
+    ]
+  }
+}

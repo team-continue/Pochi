@@ -1,0 +1,80 @@
+// Jetson Orin Nano 40-pin header pinmux for the main_1 STM32 link.
+//
+//   dtc -@ -I dts -O dtb -o pochi-main1-hdr40.dtbo pochi-main1-hdr40.dts
+//   sudo cp pochi-main1-hdr40.dtbo /boot/
+//   sudo python3 /opt/nvidia/jetson-io/config-by-hardware.py -n 1="Pochi main1 STM link"
+//
+// SPI1 (pins 19/21/23/24): muxing a function makes the driver select SFIO, so
+// nvidia,gpio-mode is left out. jetson-io's own spi1 overlay sets tristate=1,
+// which leaves SCK/MOSI/CS undriven on this board.
+// BOOT0 (pin 29, PQ.05) and NRST (pin 12, PH.07): output buffer enabled so
+// libgpiod can drive them; requesting the GPIO switches the pad to GPIO mode.
+// UART1 (pins 8/10) is already muxed to uarta by the default pinmux.
+/dts-v1/;
+/plugin/;
+
+/ {
+	jetson-header-name = "Jetson 40pin Header";
+	overlay-name = "Pochi main1 STM link";
+	compatible = "nvidia,p3768-0000+p3767-0000", "nvidia,p3768-0000+p3767-0001",
+		     "nvidia,p3768-0000+p3767-0003", "nvidia,p3768-0000+p3767-0004",
+		     "nvidia,p3768-0000+p3767-0005",
+		     "nvidia,p3768-0000+p3767-0000-super", "nvidia,p3768-0000+p3767-0001-super",
+		     "nvidia,p3768-0000+p3767-0003-super", "nvidia,p3768-0000+p3767-0004-super",
+		     "nvidia,p3768-0000+p3767-0005-super";
+
+	fragment@0 {
+		target = <&pinmux>;
+
+		__overlay__ {
+			pinctrl-names = "default";
+			pinctrl-0 = <&jetson_io_pinmux>;
+
+			jetson_io_pinmux: exp-header-pinmux {
+				hdr40-pin19 {
+					nvidia,pins = "spi1_mosi_pz5";
+					nvidia,function = "spi1";
+					nvidia,tristate = <0>;
+					nvidia,enable-input = <1>;
+				};
+
+				hdr40-pin21 {
+					nvidia,pins = "spi1_miso_pz4";
+					nvidia,function = "spi1";
+					nvidia,tristate = <1>;
+					nvidia,enable-input = <1>;
+				};
+
+				hdr40-pin23 {
+					nvidia,pins = "spi1_sck_pz3";
+					nvidia,function = "spi1";
+					nvidia,tristate = <0>;
+					nvidia,enable-input = <1>;
+				};
+
+				hdr40-pin24 {
+					nvidia,pins = "spi1_cs0_pz6";
+					nvidia,function = "spi1";
+					nvidia,tristate = <0>;
+					nvidia,enable-input = <1>;
+				};
+
+				hdr40-pin29 {
+					nvidia,pins = "soc_gpio32_pq5";
+					nvidia,function = "rsvd0";
+					nvidia,pull = <0>;
+					nvidia,tristate = <0>;
+					nvidia,enable-input = <1>;
+				};
+
+				hdr40-pin12 {
+					nvidia,pins = "soc_gpio41_ph7";
+					nvidia,function = "rsvd2";
+					nvidia,pull = <1>;
+					nvidia,tristate = <0>;
+					nvidia,enable-input = <1>;
+				};
+			};
+		};
+	};
+};

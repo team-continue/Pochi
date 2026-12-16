@@ -59,6 +59,8 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define LED_PWM_IN2_Pin GPIO_PIN_1
+#define LED_PWM_IN2_GPIO_Port GPIOA
 #define JTAG_TX_Pin GPIO_PIN_2
 #define JTAG_TX_GPIO_Port GPIOA
 #define JTAG_RX_Pin GPIO_PIN_3
@@ -71,24 +73,33 @@ void Error_Handler(void);
 #define SPI_Slave_MISO_GPIO_Port GPIOA
 #define SPI_Slave_MOSI_Pin GPIO_PIN_7
 #define SPI_Slave_MOSI_GPIO_Port GPIOA
-#define SPI_Master_MOSI_Pin GPIO_PIN_12
-#define SPI_Master_MOSI_GPIO_Port GPIOB
+#define LED_MCU_Pin GPIO_PIN_2
+#define LED_MCU_GPIO_Port GPIOB
+#define TTL_TX_Pin GPIO_PIN_10
+#define TTL_TX_GPIO_Port GPIOB
+#define TTL_RX_Pin GPIO_PIN_11
+#define TTL_RX_GPIO_Port GPIOB
+#define SPI_Master_NSS_Pin GPIO_PIN_12
+#define SPI_Master_NSS_GPIO_Port GPIOB
 #define SPI_Master_SCK_Pin GPIO_PIN_13
 #define SPI_Master_SCK_GPIO_Port GPIOB
 #define SPI_Master_MISO_Pin GPIO_PIN_14
 #define SPI_Master_MISO_GPIO_Port GPIOB
-#define SPI_Master_MOSIB15_Pin GPIO_PIN_15
-#define SPI_Master_MOSIB15_GPIO_Port GPIOB
-#define LED_PWM1_Pin GPIO_PIN_8
-#define LED_PWM1_GPIO_Port GPIOA
-#define LED_PWM2_Pin GPIO_PIN_9
-#define LED_PWM2_GPIO_Port GPIOA
-#define LED_MCU_Pin GPIO_PIN_10
-#define LED_MCU_GPIO_Port GPIOA
-#define TTL_RX_Pin GPIO_PIN_8
-#define TTL_RX_GPIO_Port GPIOB
-#define TTL_TX_Pin GPIO_PIN_9
-#define TTL_TX_GPIO_Port GPIOB
+#define SPI_Master_MOSI_Pin GPIO_PIN_15
+#define SPI_Master_MOSI_GPIO_Port GPIOB
+#define SPI_Master_INT_Pin GPIO_PIN_8
+#define SPI_Master_INT_GPIO_Port GPIOA
+#define SPI_Master_INT_EXTI_IRQn EXTI9_5_IRQn
+#define RS485_TX_Pin GPIO_PIN_9
+#define RS485_TX_GPIO_Port GPIOA
+#define RS485_RX_Pin GPIO_PIN_10
+#define RS485_RX_GPIO_Port GPIOA
+#define RS485_DE_Pin GPIO_PIN_12
+#define RS485_DE_GPIO_Port GPIOA
+#define LED_PWM_IN1_Pin GPIO_PIN_15
+#define LED_PWM_IN1_GPIO_Port GPIOA
+#define BOOT0_Pin GPIO_PIN_8
+#define BOOT0_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 

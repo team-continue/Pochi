@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+cd /home/continue/Pochi
+mkdir -p logs/v19_walk_stop_4000
+exec .venv/bin/python pochi_hardware/src/run_walk_hardware.py \
+  --policy-profile lp-acrl-v19 --policy-joint-frame canonical \
+  --checkpoint pochi_rl/exports/v19_walk_stop_4000/policy.torchscript.pt \
+  --kp 140 --kd 1.5 \
+  --walk-estimated-torque-limit-nm 16 --walk-target-rate-limit-rad-s 6 \
+  --command-max-vx 0.5 --command-max-vy 0.3 --command-max-wz 0.6 \
+  --log-file "logs/v19_walk_stop_4000/$(date +%Y%m%d_%H%M%S).csv" "$@"

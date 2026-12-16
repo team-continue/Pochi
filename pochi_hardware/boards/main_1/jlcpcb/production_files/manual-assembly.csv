@@ -1,0 +1,19 @@
+Designator,Value,Footprint,Assembly note
+J1,OrinNano,PinSocket_2x20_P2.54mm_Vertical,Through-hole; hand assembly. Verify exact connector height/orientation.
+J4,RS485,JST_XH_S4B-XH-A_1x04_P2.50mm_Horizontal,Through-hole; hand assembly. Verify exact connector height/orientation.
+J5,Pad,PinSocket_1x05_P1.27mm_Vertical,Through-hole; hand assembly. Verify exact connector height/orientation.
+J6,XH,JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal,Through-hole; hand assembly. Verify exact connector height/orientation.
+J8,XH,JST_XH_S3B-XH-A_1x03_P2.50mm_Horizontal,Through-hole; hand assembly. Verify exact connector height/orientation.
+J9,XH,JST_XH_S3B-XH-A_1x03_P2.50mm_Horizontal,Through-hole; hand assembly. Verify exact connector height/orientation.
+J11,XH,JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal,Through-hole; hand assembly. Verify exact connector height/orientation.
+J13,XH,JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal,Through-hole; hand assembly. Verify exact connector height/orientation.
+J15,XH,JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal,Through-hole; hand assembly. Verify exact connector height/orientation.
+J17,XH,JST_XH_S2B-XH-A_1x02_P2.50mm_Horizontal,Through-hole; hand assembly. Verify exact connector height/orientation.
+J18,XT60-M,AMASS_XT60-M_1x02_P7.20mm_Vertical,Through-hole; hand assembly. Verify exact connector height/orientation.
+J19,XT60-M,AMASS_XT60-M_1x02_P7.20mm_Vertical,Through-hole; hand assembly. Verify exact connector height/orientation.
+J20,XT30,AMASS_XT30U-F_1x02_P5.0mm_Vertical,Through-hole; hand assembly. Verify exact connector height/orientation.
+J21,XT30,AMASS_XT30U-F_1x02_P5.0mm_Vertical,Through-hole; hand assembly. Verify exact connector height/orientation.
+J22,XT60,AMASS_XT60-F_1x02_P7.20mm_Vertical,Through-hole; hand assembly. Verify exact connector height/orientation.
+J23,XT30,AMASS_XT30U-F_1x02_P5.0mm_Vertical,Through-hole; hand assembly. Verify exact connector height/orientation.
+J24,XT60,AMASS_XT60-F_1x02_P7.20mm_Vertical,Through-hole; hand assembly. Verify exact connector height/orientation.
+U2,ICM45686,ICM45686,Hand fit purchased 12-pin IMU module; not the bare IC

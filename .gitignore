@@ -63,3 +63,14 @@ pochi_hardware/stm/g431_test/
 
 # Catkin custom files
 CATKIN_IGNORE
+
+# Per-robot encoder zeros and generated TypeScript build state
+pochi_hardware/calibration/
+*.tsbuildinfo
+
+# Web launcher command chosen on this robot
+pochi_hardware/web/launcher_config.json
+
+# Built by pochi_hardware/stm/main1/host (C++ SPI link for Python)
+pochi_hardware/client/pochi_client/_main1_link*.so
+pochi_hardware/stm/main1/host/build/

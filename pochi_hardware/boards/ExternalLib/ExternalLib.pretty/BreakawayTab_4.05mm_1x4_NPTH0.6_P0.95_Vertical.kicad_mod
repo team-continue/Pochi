@@ -1,0 +1,13 @@
+(footprint "BreakawayTab_4.05mm_1x4_NPTH0.6_P0.95_Vertical"
+ (version 20241229) (generator "pcbnew")
+ (layer "F.Cu")
+ (descr "Four unplated 0.6 mm breakaway holes at 0.95 mm pitch; 4.05 mm tab width. Mechanical only; verify panel support with fabricator.")
+ (attr board_only exclude_from_pos_files exclude_from_bom)
+ (fp_text reference "REF**" (at 0 -3) (layer "F.Fab") hide (effects (font (size 0.8 0.8) (thickness 0.12))))
+ (fp_text value "BreakawayTab_4.05mm_1x4_NPTH0.6_P0.95_Vertical" (at 0 3) (layer "F.Fab") hide (effects (font (size 0.8 0.8) (thickness 0.12))))
+ (pad "" np_thru_hole circle (at 0 -1.425) (size 0.6 0.6) (drill 0.6) (layers "*.Cu" "*.Mask"))
+ (pad "" np_thru_hole circle (at 0 -0.475) (size 0.6 0.6) (drill 0.6) (layers "*.Cu" "*.Mask"))
+ (pad "" np_thru_hole circle (at 0 0.475) (size 0.6 0.6) (drill 0.6) (layers "*.Cu" "*.Mask"))
+ (pad "" np_thru_hole circle (at 0 1.425) (size 0.6 0.6) (drill 0.6) (layers "*.Cu" "*.Mask"))
+ (embedded_fonts no)
+)

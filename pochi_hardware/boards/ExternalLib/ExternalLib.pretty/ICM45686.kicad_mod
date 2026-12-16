@@ -259,8 +259,8 @@
 		(uuid "21182c61-415e-4fbc-bcb2-c44ff492acb5")
 	)
 	(fp_line
-		(start 3.385 -8.865)
-		(end 6.935 -8.865)
+		(start 3.36 -8.76)
+		(end 6.91 -8.76)
 		(stroke
 			(width 0.05)
 			(type solid)
